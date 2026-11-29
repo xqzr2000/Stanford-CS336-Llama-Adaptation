@@ -7,17 +7,17 @@ This repository documents my hands-on study of [Stanford CS336: Language Modelin
 The work progresses through three tracks:
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 1000}}}%%
 flowchart TD
-    A["<b>Learn</b><br/>22.7M parameters<br/>TinyStories"]
-    B["<b>Practice</b><br/>124.7M parameters<br/>FineWeb-Edu"]
-    C["<b>Challenge · Planned</b><br/>~1–1.4B parameters<br/>Targeting GPT-2 XL's benchmark performance"]
+    A["<b>Learn</b> — 22.7M parameters on TinyStories"]
+    B["<b>Practice</b> — 124.7M parameters on FineWeb-Edu"]
+    C["<b>Challenge · Planned</b> — ~1–1.4B parameters targeting GPT-2 XL's benchmark performance"]
 
-    A --> B
-    B --> C
+    A --> B --> C
 
     style A fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
     style B fill:#e3f2fd,stroke:#1976d2,color:#0d47a1
-    style C fill:#fff3e0,stroke:#f57c00,color:#e65100,stroke-dasharray: 5 5
+    style C fill:#fff3e0,stroke:#f57c00,color:#e65100,stroke-dasharray:5 5
 ```
 
 This is a learning and engineering portfolio, not an official reproduction of either course or of OpenAI's original GPT-2 training run.

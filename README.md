@@ -4,12 +4,21 @@
 
 This repository documents my hands-on study of [Stanford CS336: Language Modeling from Scratch](https://cs336.stanford.edu/) and [CMU 11-711: Advanced NLP](https://cmu-l3.github.io/anlp-fall2025/). Rather than only reading about tokenizers, Transformers, and optimization, I wanted to implement the pieces, train real models, examine their outputs, and learn what breaks when an experiment grows.
 
-The work progresses through three tracks: 
-- Learn, **22.7M parameters on TinyStories**
-- ↓
-- Practice, **124.7M parameters on FineWeb-Edu**
-- ↓
-- Challenge, **a planned ~1–1.4B-parameter model targeting GPT-2 XL's benchmark score.**
+The work progresses through three tracks:
+
+```mermaid
+flowchart TD
+    A["<b>Learn</b><br/>22.7M parameters<br/>TinyStories"]
+    B["<b>Practice</b><br/>124.7M parameters<br/>FineWeb-Edu"]
+    C["<b>Challenge · Planned</b><br/>~1–1.4B parameters<br/>Targeting GPT-2 XL's benchmark performance"]
+
+    A --> B
+    B --> C
+
+    style A fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
+    style B fill:#e3f2fd,stroke:#1976d2,color:#0d47a1
+    style C fill:#fff3e0,stroke:#f57c00,color:#e65100,stroke-dasharray: 5 5
+```
 
 This is a learning and engineering portfolio, not an official reproduction of either course or of OpenAI's original GPT-2 training run.
 

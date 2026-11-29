@@ -8,3 +8,6 @@ data/
 runs/
 !/CS336_Colab/*/runs/
 *.pt
+
+# Downloaded by scripts/verify_release.py
+release_fineweb-edu-124m-v1/

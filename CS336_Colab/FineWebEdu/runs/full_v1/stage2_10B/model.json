@@ -1,0 +1,39 @@
+{
+  "name": "llama124m-final",
+  "track": "main",
+  "step": 19073,
+  "tokens": 9999745024,
+  "val_loss": 2.9935550689697266,
+  "full_split_val_loss": 2.9835106167877763,
+  "full_split_windows": 10046,
+  "peak_lr": 0.002,
+  "config": {
+    "vocab_size": 32000,
+    "context": 1024,
+    "width": 768,
+    "layers": 12,
+    "query_heads": 12,
+    "kv_heads": 4,
+    "ffn_width": 2048,
+    "rope_theta": 10000.0,
+    "norm_eps": 1e-05
+  },
+  "parameters": 124668672,
+  "tokenizer_sha256": "ffd28a61329a640749692a356a0b259d4a7ceb987b408fb2305a03ebc3c50cde",
+  "dataset_revision": "87f09149ef4734204d70ed1d046ddc9ca3f2b8f9",
+  "samples": [
+    {
+      "prompt": "The water cycle begins when",
+      "text": "The water cycle begins when rain falls and then flows through the soil. During the first part of the water cycle, rain falls on the soil. Water that falls on the surface of the soil is called rain. On the other hand, the water that is being stored in the soil is called rain. The first part of the"
+    },
+    {
+      "prompt": "In mathematics, a prime number is",
+      "text": "In mathematics, a prime number is any number which is divisible by at least one more than a power of ten. The number 100, for example, is a prime number. A prime number is a number that is divisible by more than 10.\nA prime number is often written as a fractional number and is equivalent to"
+    },
+    {
+      "prompt": "The French Revolution began",
+      "text": "The French Revolution began when the oppressive French regime sought to develop a new world order in the world, a new empire, an entirely new set of values, a new religion, and a new way of living. This was no different from the French Revolution, which took place during the French Revolution. France had been in"
+    }
+  ],
+  "exported_utc": "2026-11-27 01:25 UTC"
+}

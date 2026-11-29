@@ -5,7 +5,7 @@ The Colab side of the project: two language models trained from random weights i
 | Track | Folder | Model | Status |
 | --- | --- | --- | --- |
 | [TinyStories](#tinystories) | [`TinyStories/`](TinyStories/) | 22.7M-parameter Transformer, Stanford CS336 Assignment 1, on a T4 | **Done.** 327.68M tokens, full-split validation loss **1.4099** |
-| [FineWeb-Edu](#fineweb-edu) | [`FineWebEdu/`](FineWebEdu/) | 124.7M-parameter Llama, CMU 11-711 blocks at GPT-2 Small size, bf16 on an L4 | **Stage 1 done.** 3.0B tokens, full-split validation loss **3.126**. Stage 2 (10B tokens) in progress |
+| [FineWeb-Edu](#fineweb-edu) | [`FineWebEdu/`](FineWebEdu/) | 124.7M-parameter Llama, CMU 11-711 blocks at GPT-2 Small size, bf16 on an L4 | **Done.** 10.0B tokens, full-split validation loss **2.984** · [model release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1) |
 
 ```text
 CS336_Colab/
@@ -21,6 +21,7 @@ CS336_Colab/
 └── FineWebEdu/
     ├── CS336_FineWebEdu_Llama124M_LR_Sweep.ipynb         # Token cache, smoke test, probe & LR sweep
     ├── CS336_FineWebEdu_Llama124M_Trained_Stage_1.ipynb  # Full training, Stage 1 results
+    ├── CS336_FineWebEdu_Llama124M_Trained_Stage_2.ipynb  # Full training, Stage 2 results
     └── runs/
         ├── lr_sweep_v1/
         │   ├── sweep_summary.json
@@ -37,7 +38,11 @@ CS336_Colab/
             │   ├── model.json
             │   └── training_curves.png
             │
-            └── stage2_10B/                      # After Stage 2
+            └── stage2_10B/
+                ├── main_metrics.json            # The whole main run, steps 0–19,073
+                ├── model.json                   # The final model card
+                ├── summary.json
+                └── training_curves.png
 ```
 
 ## TinyStories
@@ -113,6 +118,7 @@ This track trains the 124,668,672-parameter Llama of [Track 2](../README.md#2-pr
 
 - [LR sweep notebook](FineWebEdu/CS336_FineWebEdu_Llama124M_LR_Sweep.ipynb): builds the first token cache, runs the smoke test and probe, and sweeps the peak learning rate.
 - [Stage 1 trained notebook](FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_1.ipynb): the full-training notebook with its saved output up to the end of Stage 1. It also explains the compute math (parameters, tokens, FLOPs, MFU) and the warmup–stable–decay schedule, with this run's numbers.
+- [Stage 2 trained notebook](FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_2.ipynb): the same notebook run to 10B tokens, with the compute math redone for the whole run.
 
 ### Why an L4
 
@@ -120,10 +126,11 @@ The plan was a Colab A100 40 GB, but Colab assigned an L4 in every session. The 
 
 | | A100 40 GB (planned) | L4 (used) |
 | --- | ---: | ---: |
-| Speed | ~130–150k tokens/s (expected) | **40,350 tokens/s** (measured, 24% MFU) |
+| Speed | ~130–150k tokens/s (expected) | **39,358 tokens/s** (measured median, 23% MFU) |
 | Stage 1 (3.0B tokens) | ~6 h | **20.9 h** |
-| The whole plan (10.5B tokens) | ~21 h | ~72 h |
-| Compute units for the whole plan | ~110–120 | ~120 |
+| Stage 2 (7.5B more tokens) | ~14–16 h | **about 53 h** |
+| The whole run (10.5B tokens) | ~21 h | **73.9 h** of training |
+| Compute units for the whole run | ~110–120 | ~125 (at ~1.7 units/h) |
 
 The L4's memory bandwidth (300 GB/s) is a fifth of the A100's, and a 124M model is small enough to be limited by bandwidth more than by compute. Its bf16 numerics are the same as the A100's, so the learning rate the sweep picked carries over unchanged. The notebook checkpoints to Drive every hour and resumes on whichever GPU the next session gets, so the slower GPU costs patience, not results.
 
@@ -169,15 +176,41 @@ The Stage 1 model continues three prompts like this (temperature 0.8, top-p 0.9)
 >
 > **The French Revolution began** when the French Revolution was declared in 1789, and the United States was the first nation to ratify it. …
 
-The [model card](FineWebEdu/runs/full_v1/stage1_2.5B/model.json) has the full samples. The [main run](FineWebEdu/runs/full_v1/stage1_2.5B/main_metrics.json) and [branch](FineWebEdu/runs/full_v1/stage1_2.5B/branch_metrics.json) metrics hold every logged loss, learning rate, gradient norm and speed. The weights stay on Drive for now: after Stage 2, both models get a GitHub release and a side-by-side comparison of their generated text, as in the TinyStories track.
+The [model card](FineWebEdu/runs/full_v1/stage1_2.5B/model.json) has the full samples. The [main run](FineWebEdu/runs/full_v1/stage1_2.5B/main_metrics.json) and [branch](FineWebEdu/runs/full_v1/stage1_2.5B/branch_metrics.json) metrics hold every logged loss, learning rate, gradient norm and speed. The Stage 1 weights stay on Drive; the final Stage 2 model is released (below).
 
-### Stage 2: to 10B tokens (in progress)
+### Stage 2: to 10B tokens
 
-The main run continues from step 4,768 at 2e-3. The final decay runs from step 15,258 to 19,073 (8.0B to 10.0B tokens). That's 7.5B more tokens, about 52 hours on the L4, in sessions of about 10 hours. Its record will be `CS336_FineWebEdu_Llama124M_Trained_Stage_2.ipynb`, with its files in `runs/full_v1/stage2_10B/`.
+The main run continued from Stage 1's step-4,768 checkpoint at 2e-3 to step 15,258 (8.0B tokens), then decayed the learning rate linearly to zero over the last 3,815 steps (2.0B tokens). The [Stage 2 trained notebook](FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_2.ipynb) is the record, with the compute math worked through for this run. Its saved output covers the last training session; [`main_metrics.json`](FineWebEdu/runs/full_v1/stage2_10B/main_metrics.json) holds the whole run, every 10 steps.
+
+| Milestone | Tokens | Validation loss (512 windows) | Full split (10.3M tokens) |
+| --- | ---: | ---: | ---: |
+| Step 4,768: pre-decay checkpoint | 2.50B | 3.274 | — |
+| Step 5,722: the Stage 1 model | 3.00B | 3.136 | 3.126 |
+| Step 15,250: last validation before the final decay | 8.00B | 3.157 | — |
+| **Step 19,073: the final model** | **10.00B** | **2.994** | **2.984** |
+
+![Stage 2 training curves: validation and training loss over 10B tokens, the learning rate, and the final decay against the Stage 1 model](FineWebEdu/runs/full_v1/stage2_10B/training_curves.png)
+
+- **The decay did most of the late work.** Over the 5.5B stable-phase tokens from step 4,768 to step 15,250, validation loss fell by 0.118, and by only 0.008 over the last billion of them. The 2.0B-token decay then took off 0.163. The main run first went below the Stage 1 model's 3.136 at step 16,000 (8.4B tokens), about 740 steps into its own decay.
+- **Healthy training.** No loss-spike rollbacks, and no clipped steps anywhere in Stage 2; the largest gradient norm was 0.24.
+- **Speed.** A median of 39,153 tokens/s (23% MFU) in Stage 2: about 53 hours of training, against about 52 predicted from Stage 1's measured speed. The whole run took 73.9 hours of training, including the Stage 1 branch.
+- **Data.** 10.0B tokens is 1.02 passes over the 9.82B training tokens; the second pass covers only the last ~2% of the run.
+
+With the same prompts and sampling settings as the Stage 1 samples above (temperature 0.8, top-p 0.9, the same seed), the final model writes:
+
+> **The water cycle begins when** rain falls and then flows through the soil. During the first part of the water cycle, rain falls on the soil. Water that falls on the surface of the soil is called rain. …
+>
+> **In mathematics, a prime number is** any number which is divisible by at least one more than a power of ten. The number 100, for example, is a prime number. …
+>
+> **The French Revolution began** when the oppressive French regime sought to develop a new world order in the world, a new empire, an entirely new set of values, a new religion, and a new way of living. …
+
+The text stays on topic and reads as fluent prose, but the facts are still wrong: 100 is not a prime number, and stored soil water is not "rain". Three samples per model are too few to compare the two models' writing, so the next step is a side-by-side inference notebook with more prompts and checkpoints.
+
+**The final model is released.** The [`fineweb-edu-124m-v1` release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1) has the FP16 weights, the tokenizer, the model card, the tokenized validation split and SHA-256 checksums. [`scripts/verify_release.py`](../scripts/verify_release.py) downloads them and recomputes the validation loss on a CPU: **2.9934**, against 2.9936 logged in training. The [model card](FineWebEdu/runs/full_v1/stage2_10B/model.json) and [`summary.json`](FineWebEdu/runs/full_v1/stage2_10B/summary.json) are also in the repo. The Stage 1 model and two mid-run checkpoints (steps 8,564 and 11,539) stay on Drive for the comparison.
 
 ### Run the notebooks
 
 1. **Token cache, on a CPU runtime.** Run the [LR sweep notebook](FineWebEdu/CS336_FineWebEdu_Llama124M_LR_Sweep.ipynb) once to build the first cache and tokenizer. Then **Run all** the training notebook on a CPU runtime to extend the cache to all of `sample/10BT`. It's resumable file by file.
-2. **Training, on an A100 or L4.** Select **Run all** in the training notebook. To stop, select **Runtime → Interrupt execution**: it finishes the current step and saves a checkpoint. To continue later, **Run all** again with the same `RUN_NAME`. The Stage 1 notebook's introduction has the details.
+2. **Training, on an A100 or L4.** Select **Run all** in the training notebook. To stop, select **Runtime → Interrupt execution**: it finishes the current step and saves a checkpoint. To continue later, **Run all** again with the same `RUN_NAME`. The Stage 1 and Stage 2 notebooks' introductions have the details.
 
 Everything lives in `MyDrive/CS336_FineWebEdu_Llama124M/`: the token caches (about 21 GB), the run's metrics, the rolling and pre-decay checkpoints (1.4 GB each) and the exported FP16 models (0.23 GB each).

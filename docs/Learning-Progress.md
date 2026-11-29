@@ -126,6 +126,22 @@ We committed the [metrics](../CS336_Colab/TinyStories/runs/metrics.json) and [le
 
 **Next.** Finish Stage 2 on the L4, in sessions of about 10 hours. Start Track 3 Phase 1 (tokenizer and data) when the plan is merged.
 
+## November 23–28, 2026 · Track 2 Stage 2 to 10B tokens, and the model release
+
+**Stage 2 is done.** The main run continued from the step-4,768 checkpoint at `2e-3` to 8.0B tokens, then decayed linearly to zero over the last 2.0B. The final model reached a validation loss of **2.994** on the 512 fixed windows and **2.984** on the full split (perplexity 19.8), against 3.126 for the Stage 1 model. Stage 2 took about 53 hours of L4 training in sessions of about 10 hours, at a median of 39,153 tokens/s; the whole run took 73.9 hours. There were no rollbacks and no clipped steps in Stage 2. [Results](../CS336_Colab/README.md#stage-2-to-10b-tokens).
+
+| Decision | Reason |
+| --- | --- |
+| Commit the Stage 2 notebook with its code and outputs exactly as they ran, and fix only its text. | Its text came from an older copy of the notebook: an A100 title, an outdated README link and a link to the deleted walkthrough notebook. The outputs are the record, so they stay untouched. |
+| Release only the final model, with its tokenizer, model card, tokenized validation split and checksums. | That's what someone needs to use the model and check its reported loss. The Stage 1 model and mid-run checkpoints stay on Drive for the inference comparison. |
+| Add `scripts/verify_release.py`, which downloads the release and recomputes the validation loss on a CPU. | Anyone can check the headline number without a GPU, Colab or Drive. Before the release, the released files gave **2.9934** on the 512 windows, against 2.9936 logged in training. |
+| Keep two mid-run checkpoints, steps 8,564 and 11,539, by hand. | The training notebook replaces its rolling checkpoint every hour, so intermediate steps survive only if copied. |
+| License the code and weights under MIT. | The project is meant to be read and repeated. FineWeb-Edu's ODC-By attribution goes with the release. |
+
+**What we learned.** A long stable phase without a decay doesn't produce a good model by itself. After 8.0B tokens at `2e-3`, the main run (3.157) was still worse than the Stage 1 model (3.136), which had seen 3.0B tokens and then decayed. The stable phase lowered validation loss by 0.118 over 5.5B tokens, and by only 0.008 over its last billion; the 2.0B-token decay then lowered it by 0.163. The stable phase still mattered: the decay from 8.0B tokens ended 0.142 nats below the decay from 2.5B. The tokens are banked during the stable phase, and the decay cashes them in.
+
+**Next.** An inference notebook that loads the pre-decay checkpoint, the two mid-run checkpoints, the Stage 1 model and the final model, and compares their validation loss and completions side by side.
+
 ## Entry template
 
 Append a dated entry above this template.

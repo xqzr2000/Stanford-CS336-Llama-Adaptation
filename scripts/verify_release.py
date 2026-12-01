@@ -1,14 +1,16 @@
-"""Check the released FineWeb-Edu Llama 124M model yourself, on any CPU.
+"""Check the released FineWeb-Edu Llama 124M models yourself, on any CPU.
 
-    uv run --extra cpu python scripts/verify_release.py
+    uv run --extra cpu python scripts/verify_release.py            # the final model (10B tokens)
+    uv run --extra cpu python scripts/verify_release.py --stage1   # the Stage 1 model (3B tokens)
     # or, with torch, numpy and tokenizers installed:
-    python scripts/verify_release.py
+    python scripts/verify_release.py [--stage1]
 
-It downloads the `fineweb-edu-124m-v1` release (about 270 MB), checks every file against
-SHA256SUMS.txt, loads the weights safely (`weights_only=True`) into the model class used in
-training, and recomputes the validation loss on the training run's 512 fixed validation windows.
-The training run logged 2.9936; a CPU in fp32 should land within 0.01 of it. All 512 windows take
-about 10 minutes on two CPU cores; `--windows 64` gives a quick, rougher check.
+It downloads the release (about 270 MB: `fineweb-edu-124m-v1`, or `fineweb-edu-124m-stage1-v1` plus
+the validation split from `fineweb-edu-124m-v1`), checks every file against its checksum, loads the
+weights safely (`weights_only=True`) into the model class used in training, and recomputes the
+validation loss on the training run's 512 fixed validation windows. The training run logged 2.9936
+for the final model and 3.1359 for the Stage 1 model; a CPU in fp32 should land within 0.01. All
+512 windows take about 10 minutes on two CPU cores; `--windows 64` gives a quick, rougher check.
 """
 import argparse
 import hashlib
@@ -25,9 +27,15 @@ import torch.nn as nn
 import torch.nn.functional as F
 from tokenizers import Tokenizer
 
-RELEASE_URL = 'https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/download/fineweb-edu-124m-v1'
-FILES = ['SHA256SUMS.txt', 'model.json', 'tokenizer.json', 'valid.u16', 'cs336-llama124m-final-fp16.pt']
-WEIGHTS = 'cs336-llama124m-final-fp16.pt'
+RELEASE_BASE = 'https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/download'
+RELEASES = {
+    'final': {'tag': 'fineweb-edu-124m-v1', 'weights': 'cs336-llama124m-final-fp16.pt',
+              'files': ['SHA256SUMS.txt', 'model.json', 'tokenizer.json', 'valid.u16']},
+    'stage1': {'tag': 'fineweb-edu-124m-stage1-v1', 'weights': 'cs336-llama124m-2.5B-fp16.pt',
+               'files': ['SHA256SUMS.txt', 'model.json', 'tokenizer.json']},
+}
+VALID_TAG = 'fineweb-edu-124m-v1'   # the tokenized validation split is published once, with the final model
+VALID_SHA256 = '687729598f33056df1a2c3de3c0ea1dc759863f743fb89c9b2f1ee72251fe292'
 SEED = 336            # the training seed; validation windows use SEED + 1
 VAL_WINDOWS = 512     # the training run's fixed validation windows
 TOLERANCE = 0.01      # nats: fp16 weights and fp32 CPU math vs bf16 training
@@ -133,16 +141,19 @@ def sha256(path):
     return h.hexdigest()
 
 
-def download(folder):
+def download(folder, release):
     folder.mkdir(parents=True, exist_ok=True)
-    for name in FILES:
+    wanted = [(release['tag'], name) for name in release['files'] + [release['weights']]]
+    if 'valid.u16' not in release['files']:
+        wanted.append((VALID_TAG, 'valid.u16'))
+    for tag, name in wanted:
         path = folder / name
         if path.is_file():
             print(f'  {name}: already downloaded')
             continue
-        print(f'  {name}: downloading…', flush=True)
+        print(f'  {tag}/{name}: downloading…', flush=True)
         partial = path.with_name(name + '.partial')
-        urllib.request.urlretrieve(f'{RELEASE_URL}/{name}', partial)
+        urllib.request.urlretrieve(f'{RELEASE_BASE}/{tag}/{name}', partial)
         partial.rename(path)
 
 
@@ -153,6 +164,7 @@ def check_hashes(folder):
             digest, name = line.split(maxsplit=1)
             expected[name.lstrip('*')] = digest
     ok = True
+    expected.setdefault('valid.u16', VALID_SHA256)   # the Stage 1 release reuses the final model's split
     for name, digest in expected.items():
         match = sha256(folder / name) == digest
         ok &= match
@@ -162,23 +174,28 @@ def check_hashes(folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    parser.add_argument('--dir', type=Path, default=Path('release_fineweb-edu-124m-v1'),
-                        help='where the release files are (downloaded there if missing)')
+    parser.add_argument('--stage1', action='store_true',
+                        help='check the Stage 1 model (2.5B branch, 3B tokens) instead of the final model')
+    parser.add_argument('--dir', type=Path, default=None,
+                        help='where the release files are (downloaded there if missing; '
+                             'default: release_<tag>/)')
     parser.add_argument('--windows', type=int, default=VAL_WINDOWS,
                         help='how many of the 512 validation windows to score (default: all)')
     parser.add_argument('--no-download', action='store_true', help='use the files already in --dir')
     args = parser.parse_args()
+    release = RELEASES['stage1' if args.stage1 else 'final']
+    args.dir = args.dir or Path(f"release_{release['tag']}")
     failures = []
 
     print(f'1. Release files in {args.dir}/')
     if not args.no_download:
-        download(args.dir)
+        download(args.dir, release)
     print('2. Checksums (SHA256SUMS.txt)')
     if not check_hashes(args.dir):
         sys.exit('A file does not match SHA256SUMS.txt; delete it and run again to re-download.')
 
     print('3. Weights and tokenizer')
-    payload = torch.load(args.dir / WEIGHTS, map_location='cpu', weights_only=True)
+    payload = torch.load(args.dir / release['weights'], map_location='cpu', weights_only=True)
     card = json.loads((args.dir / 'model.json').read_text())
     model = Llama(payload['config'])
     model.load_state_dict({k: v.float() for k, v in payload['state_dict'].items()}, strict=True)

@@ -27,7 +27,7 @@ This is a learning and engineering portfolio, not an official reproduction of ei
 | Track | Model and data | Verified result or target | Status |
 | --- | --- | --- | --- |
 | **1. Learn the fundamentals** | 22.7M-parameter Transformer · TinyStories · Colab T4 | **327.68M training tokens; 1.4099 full-split validation loss** (perplexity 4.10) | **Completed** · [results](CS336_Colab/README.md#tinystories) · [model release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/tinystories-v1) |
-| **2. Practice at GPT-2 Small scale** | 124.7M-parameter Llama-style model · FineWeb-Edu · Colab L4 | **10.0B training tokens; 2.984 full-split validation loss** (perplexity 19.8) | **Completed** · [results](CS336_Colab/README.md#fineweb-edu) · [model release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1) |
+| **2. Practice at GPT-2 Small scale** | 124.7M-parameter Llama-style model · FineWeb-Edu · Colab L4 | **10.0B training tokens; 2.984 full-split validation loss** (perplexity 19.8); **31.19% HellaSwag**, against 29.65% for OpenAI's GPT-2 124M | **Completed** · [results](CS336_Colab/README.md#fineweb-edu) · model releases: [final](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1), [Stage 1](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) |
 | **3. Apply the lessons at a larger scale** | Modern ~1–1.4B-parameter model · multi-GPU training on Modal | **Target:** DCLM CORE ≥ **0.256525**, the published GPT-2 XL reference score | **Planned, not trained** · [project plan](docs/Plan.md) |
 
 *Validation losses across Tracks 1 and 2 are not directly comparable: the datasets and tokenizers differ. The Track 3 score is a benchmark target, not an achieved result.*
@@ -42,7 +42,9 @@ cd Stanford-CS336-Llama-Adaptation
 uv run --extra cpu python scripts/verify_release.py    # or: pip install torch numpy tokenizers && python scripts/verify_release.py
 ```
 
-[`scripts/verify_release.py`](scripts/verify_release.py) downloads the release (about 270 MB), checks every file against `SHA256SUMS.txt`, loads the weights with `weights_only=True` into the model class used in training, and recomputes the validation loss on the training run's 512 fixed windows. It gives **2.9934**, against **2.9936** logged during training (about 10 minutes on two CPU cores).
+[`scripts/verify_release.py`](scripts/verify_release.py) downloads the release (about 270 MB), checks every file against `SHA256SUMS.txt`, loads the weights with `weights_only=True` into the model class used in training, and recomputes the validation loss on the training run's 512 fixed windows. It gives **2.9934**, against **2.9936** logged during training (about 10 minutes on two CPU cores). `--stage1` checks the [Stage 1 model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) the same way: **3.1358**, against 3.1359.
+
+To generate text with both released models and OpenAI's GPT-2 124M side by side, [open the inference comparison notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb), set `SOURCE = 'github'` and run all.
 
 The training itself is recorded in the notebooks, with their saved outputs, and in metrics logged every 10 steps. [`scripts/plot_stage2_curves.py`](scripts/plot_stage2_curves.py) redraws the Stage 2 plot from those committed metrics.
 
@@ -78,18 +80,36 @@ I first built a reusable token cache, ran a smoke test and GPU memory/throughput
 | Milestone | Tokens seen by that model | Result | Status |
 | --- | ---: | --- | --- |
 | Learning-rate sweep | 210M per candidate run | `2e-3` selected; validation loss **4.220** at step 400 | **Completed** |
-| Stage 1: 2.5B-token checkpoint + 0.5B-token decay branch | **3.0B** | Full-split validation loss **3.126**; completed in **20.9 hours** on an L4 | **Completed** |
+| Stage 1: 2.5B-token checkpoint + 0.5B-token decay branch | **3.0B** | Full-split validation loss **3.126**; completed in **20.9 hours** on an L4 | **Completed** · [release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) |
 | Stage 2: continue the main run from the **2.5B pre-decay checkpoint**, then decay over the last 2.0B tokens | **10.0B** | Full-split validation loss **2.984**; **73.9 hours** of L4 training for the whole run | **Completed** · [release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1) |
 
 The learning-rate decay did most of the visible work. After 8.0B tokens at the constant learning rate, the main run's validation loss (3.157) was still above the Stage 1 model's (3.136), which had seen only 3.0B tokens but had been decayed. The final 2.0B-token decay then took it to **2.994**, a drop of 0.163, while the 5.5B stable-phase tokens before it had gained 0.118. Both phases count: decayed from 8.0B tokens instead of 2.5B, the model ends 0.142 nats lower on the full split.
 
-Both models produce fluent, on-topic educational prose, and both still make confident factual errors: the final model's logged sample defines a prime number as a number "divisible by more than 10". That is an important part of the result: fluent text is not the same as dependable knowledge. A side-by-side comparison of checkpoints along the run is next.
+![FineWeb-Edu Stage 2 training curves: validation and training loss over 10B tokens, the learning rate, and a zoom on the final decay against the Stage 1 model](CS336_Colab/FineWebEdu/runs/full_v1/stage2_10B/training_curves.png)
+
+Both models produce fluent, on-topic educational prose, and both still make confident factual errors: the final model's logged sample defines a prime number as a number "divisible by more than 10". That is an important part of the result: fluent text is not the same as dependable knowledge.
+
+### Checkpoint comparison
+
+To see what the extra tokens changed beyond the loss, an [inference notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb) runs the same tests on six checkpoints from the run and on [OpenAI's GPT-2 124M](https://huggingface.co/openai-community/gpt2): HellaSwag (all 10,042 validation examples, scored as in Karpathy's [build-nanogpt](https://github.com/karpathy/build-nanogpt)), 30 factual probes, and 16 prompts side by side.
+
+| Model | Tokens | Full-split validation loss | HellaSwag acc_norm | Factual probes, top-1 |
+| --- | ---: | ---: | ---: | ---: |
+| Pre-decay checkpoint | 2.50B | 3.264 | 27.83% | 57% |
+| Stage 1 model | 3.00B | 3.126 | 28.62% | 67% |
+| Main run, step 11,539 | 6.05B | 3.167 | 29.47% | 53% |
+| **Final model** | **10.00B** | **2.984** | **31.19%** | **73%** |
+| OpenAI GPT-2 124M | — | — (other tokenizer) | 29.65% | 37% |
+
+- **The final model scores 1.5 points above GPT-2 124M on HellaSwag** with the same code; GPT-2's score is within 0.1 points of the 29.55% build-nanogpt reports. The two models differ in training data and tokenizer, so this compares models, not recipes.
+- **Loss and HellaSwag don't always agree.** The decayed Stage 1 model has a lower loss than step 11,539 after half the tokens, but step 11,539 scores higher on HellaSwag.
+- **Every model, GPT-2 included, loops under greedy decoding.** Better scores haven't made the text dependable.
+
+The [full comparison](CS336_Colab/README.md#checkpoint-comparison) has all six checkpoints, the plots and the caveats.
 
 **What I learned:** adapt a model architecture instead of only scaling the parameter count; tokenize and validate billions of tokens consistently; use bf16-capable hardware to avoid FP16's range limits at high learning rates; select training settings with measured throughput and validation loss; and design a training schedule that supports branching, comparison, and recovery.
 
-![FineWeb-Edu Stage 2 training curves: validation and training loss over 10B tokens, the learning rate, and a zoom on the final decay against the Stage 1 model](CS336_Colab/FineWebEdu/runs/full_v1/stage2_10B/training_curves.png)
-
-**Explore:** [learning-rate sweep notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_LR_Sweep.ipynb) · [Stage 1 trained notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_1.ipynb) · [Stage 2 trained notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_2.ipynb) · [sweep metrics](CS336_Colab/FineWebEdu/runs/lr_sweep_v1/sweep_summary.json) · [Stage 1 run metrics](CS336_Colab/FineWebEdu/runs/full_v1/stage1_2.5B/branch_metrics.json) · [Stage 2 run metrics](CS336_Colab/FineWebEdu/runs/full_v1/stage2_10B/main_metrics.json) · [model release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1) · [full Colab guide](CS336_Colab/README.md#fineweb-edu)
+**Explore:** [learning-rate sweep notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_LR_Sweep.ipynb) · [Stage 1 trained notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_1.ipynb) · [Stage 2 trained notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_2.ipynb) · [sweep metrics](CS336_Colab/FineWebEdu/runs/lr_sweep_v1/sweep_summary.json) · [Stage 1 run metrics](CS336_Colab/FineWebEdu/runs/full_v1/stage1_2.5B/branch_metrics.json) · [Stage 2 run metrics](CS336_Colab/FineWebEdu/runs/full_v1/stage2_10B/main_metrics.json) · [inference comparison notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb) · [comparison results](CS336_Colab/FineWebEdu/runs/full_v1/inference/summary.csv) · model releases: [final](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1), [Stage 1](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) · [full Colab guide](CS336_Colab/README.md#fineweb-edu)
 
 ## 3. Why GPT-2 XL is my next milestone
 
@@ -144,9 +164,9 @@ The work will be divided into spending-gated stages: prepare data, implement and
 Across the completed experiments, the main skills I wanted to practice—and document with evidence—are:
 
 - **Model implementation:** decoder-only Transformers, BPE tokenization, causal attention, RoPE, RMSNorm, SwiGLU, and grouped-query attention.
-- **Experimental design:** controlled learning-rate sweeps, held-out validation, saved metrics, model sampling, and comparisons across training budgets.
+- **Experimental design:** controlled learning-rate sweeps, held-out validation, saved metrics, model sampling, and comparisons across training budgets, including a HellaSwag evaluation checked against an outside model (OpenAI's GPT-2 124M).
 - **Training systems:** mixed precision, gradient accumulation, GPU memory and throughput probes, reusable token caches, and resumable checkpoints.
-- **Reproducibility:** recorded model configurations, tokenizer hashes, dataset manifests, training curves, saved notebook outputs, and a checksummed model release with a script that reproduces its validation loss.
+- **Reproducibility:** recorded model configurations, tokenizer hashes, dataset manifests, training curves, saved notebook outputs, and checksummed model releases with a script that reproduces their validation losses.
 - **Resource decisions:** using Colab T4/L4 where possible, measuring rather than assuming GPU speed, and planning future cloud spending around explicit stop/go checks.
 
 Completed measurements belong to the Colab track; the distributed training, Muon optimizer, CORE evaluation, and larger Modal model are **future work**, not skills I claim to have demonstrated in this repository yet.
@@ -160,14 +180,14 @@ Stanford-CS336-Llama-Adaptation/
 ├── CS336_Colab/
 │   ├── README.md                        # Experiments, plots, results, and Colab instructions
 │   ├── TinyStories/                     # 22.7M model: training, trained demo, run metrics
-│   └── FineWebEdu/                      # 124.7M model: LR sweep, Stage 1 and Stage 2 notebooks, run metrics
+│   └── FineWebEdu/                      # 124.7M model: LR sweep, Stage 1 and 2, inference comparison, run metrics
 ├── docs/
 │   ├── Plan.md                          # Future GPT-2 XL-level training plan and budget
 │   ├── Runbook.md                       # Checks for paid training runs
 │   ├── Learning-Progress.md             # Chronological experiments and troubleshooting
 │   └── cloud-walker-Modal.md            # Modal infrastructure and spending lessons
 ├── scripts/
-│   ├── verify_release.py                # Download the 124.7M release and reproduce its validation loss on a CPU
+│   ├── verify_release.py                # Download a 124.7M release and reproduce its validation loss on a CPU
 │   └── plot_stage2_curves.py            # Redraw the Stage 2 plot from the committed metrics
 ├── .devcontainer/                       # Development environment configuration
 ├── pyproject.toml                       # Python project dependencies and tooling
@@ -176,14 +196,13 @@ Stanford-CS336-Llama-Adaptation/
 
 **Try a completed model:** open the [TinyStories trained notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/TinyStories/CS336_TinyStories_Trained.ipynb), set `MODE = "generate"` and `GENERATE_FROM = "github"`, then run the notebook. The released model can generate short stories on a CPU runtime without retraining.
 
-For the FineWeb-Edu model, download the [`fineweb-edu-124m-v1` release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1) or run [`scripts/verify_release.py`](scripts/verify_release.py) (see [Check it yourself](#check-it-yourself)). The [Colab guide](CS336_Colab/README.md#fineweb-edu) explains how to repeat the training run. The final model is released; the Stage 1 model stays on Drive.
+For the FineWeb-Edu models, [open the inference comparison notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb), set `SOURCE = 'github'` and run all on an L4: it downloads the [final](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1) and [Stage 1](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) releases and compares them with GPT-2 124M. To check a release's validation loss on a CPU, run [`scripts/verify_release.py`](scripts/verify_release.py) (see [Check it yourself](#check-it-yourself)). The [Colab guide](CS336_Colab/README.md#fineweb-edu) explains how to repeat the training run.
 
 ## 6. Next steps
 
-1. **Compare checkpoints side by side:** an inference notebook that loads the pre-decay checkpoint (2.5B tokens), two mid-run checkpoints (steps 8,564 and 11,539), the Stage 1 model and the final model, and compares their validation loss and generated text, to see what the extra training tokens changed.
-2. **Experiment with downstream tasks** using copies of the 124.7M checkpoint: SST-5 sentiment fine-tuning, followed by small-scale SFT and possibly DPO. These are **planned**, not completed results.
-3. **Build the Modal multi-GPU pipeline** behind small, testable milestones; measure actual throughput and cost before committing to a ~1–1.4B training run.
-4. **Evaluate honestly** against GPT-2 XL's CORE reference, report additional model behavior and limitations, and publish both successes and unsuccessful attempts.
+1. **Experiment with downstream tasks** using copies of the 124.7M checkpoint: SST-5 sentiment fine-tuning, followed by small-scale SFT and possibly DPO. These are **planned**, not completed results.
+2. **Build the Modal multi-GPU pipeline** behind small, testable milestones; measure actual throughput and cost before committing to a ~1–1.4B training run.
+3. **Evaluate honestly** against GPT-2 XL's CORE reference, report additional model behavior and limitations, and publish both successes and unsuccessful attempts.
 
 The broader goal is to understand **how a language model is built, trained, evaluated, and operated**, not just to produce a larger checkpoint. This README records the milestones; the notebooks, metrics, and [learning log](docs/Learning-Progress.md) show the work behind them.
 

@@ -5,7 +5,7 @@ The Colab side of the project: two language models trained from random weights i
 | Track | Folder | Model | Status |
 | --- | --- | --- | --- |
 | [TinyStories](#tinystories) | [`TinyStories/`](TinyStories/) | 22.7M-parameter Transformer, Stanford CS336 Assignment 1, on a T4 | **Done.** 327.68M tokens, full-split validation loss **1.4099** |
-| [FineWeb-Edu](#fineweb-edu) | [`FineWebEdu/`](FineWebEdu/) | 124.7M-parameter Llama, CMU 11-711 blocks at GPT-2 Small size, bf16 on an L4 | **Done.** 10.0B tokens, full-split validation loss **2.984** · [model release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1) |
+| [FineWeb-Edu](#fineweb-edu) | [`FineWebEdu/`](FineWebEdu/) | 124.7M-parameter Llama, CMU 11-711 blocks at GPT-2 Small size, bf16 on an L4 | **Done.** 10.0B tokens, full-split validation loss **2.984**, HellaSwag **31.19%** (GPT-2 124M: 29.65%) · model releases: [final](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1), [Stage 1](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) |
 
 ```text
 CS336_Colab/
@@ -22,6 +22,7 @@ CS336_Colab/
     ├── CS336_FineWebEdu_Llama124M_LR_Sweep.ipynb         # Token cache, smoke test, probe & LR sweep
     ├── CS336_FineWebEdu_Llama124M_Trained_Stage_1.ipynb  # Full training, Stage 1 results
     ├── CS336_FineWebEdu_Llama124M_Trained_Stage_2.ipynb  # Full training, Stage 2 results
+    ├── CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb  # Six checkpoints and GPT-2 124M, side by side
     └── runs/
         ├── lr_sweep_v1/
         │   ├── sweep_summary.json
@@ -38,11 +39,16 @@ CS336_Colab/
             │   ├── model.json
             │   └── training_curves.png
             │
-            └── stage2_10B/
-                ├── main_metrics.json            # The whole main run, steps 0–19,073
-                ├── model.json                   # The final model card
-                ├── summary.json
-                └── training_curves.png
+            ├── stage2_10B/
+            │   ├── main_metrics.json            # The whole main run, steps 0–19,073
+            │   ├── model.json                   # The final model card
+            │   ├── summary.json
+            │   └── training_curves.png
+            │
+            └── inference/
+                ├── summary.csv                  # One row per model: losses, HellaSwag, probes, repetition
+                ├── results.json                 # Everything measured, including every completion
+                └── progress.png                 # The measures against training tokens
 ```
 
 ## TinyStories
@@ -114,11 +120,12 @@ The run writes its checkpoints, export, metrics, and plot to `MyDrive/CS336_Tiny
 
 ## FineWeb-Edu
 
-This track trains the 124,668,672-parameter Llama of [Track 2](../README.md#2-practicing-at-124m-a-llama-style-model-on-fineweb-edu) from random weights on [FineWeb-Edu](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu) `sample/10BT`. It uses CMU 11-711 Llama 2 blocks at GPT-2 Small's depth and width, a 32,000-entry BPE tokenizer trained on FineWeb-Edu, and bf16 on a Colab L4. It runs in two notebooks:
+This track trains the 124,668,672-parameter Llama of [Track 2](../README.md#2-practicing-at-124m-a-llama-style-model-on-fineweb-edu) from random weights on [FineWeb-Edu](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu) `sample/10BT`. It uses CMU 11-711 Llama 2 blocks at GPT-2 Small's depth and width, a 32,000-entry BPE tokenizer trained on FineWeb-Edu, and bf16 on a Colab L4. It runs in four notebooks:
 
 - [LR sweep notebook](FineWebEdu/CS336_FineWebEdu_Llama124M_LR_Sweep.ipynb): builds the first token cache, runs the smoke test and probe, and sweeps the peak learning rate.
 - [Stage 1 trained notebook](FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_1.ipynb): the full-training notebook with its saved output up to the end of Stage 1. It also explains the compute math (parameters, tokens, FLOPs, MFU) and the warmup–stable–decay schedule, with this run's numbers.
 - [Stage 2 trained notebook](FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_2.ipynb): the same notebook run to 10B tokens, with the compute math redone for the whole run.
+- [Inference comparison notebook](FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb): six checkpoints along the run and OpenAI's GPT-2 124M, measured the same way and compared side by side. See [Checkpoint comparison](#checkpoint-comparison).
 
 ### Why an L4
 
@@ -176,7 +183,7 @@ The Stage 1 model continues three prompts like this (temperature 0.8, top-p 0.9)
 >
 > **The French Revolution began** when the French Revolution was declared in 1789, and the United States was the first nation to ratify it. …
 
-The [model card](FineWebEdu/runs/full_v1/stage1_2.5B/model.json) has the full samples. The [main run](FineWebEdu/runs/full_v1/stage1_2.5B/main_metrics.json) and [branch](FineWebEdu/runs/full_v1/stage1_2.5B/branch_metrics.json) metrics hold every logged loss, learning rate, gradient norm and speed. The Stage 1 weights stay on Drive; the final Stage 2 model is released (below).
+The [model card](FineWebEdu/runs/full_v1/stage1_2.5B/model.json) has the full samples. The [main run](FineWebEdu/runs/full_v1/stage1_2.5B/main_metrics.json) and [branch](FineWebEdu/runs/full_v1/stage1_2.5B/branch_metrics.json) metrics hold every logged loss, learning rate, gradient norm and speed. The Stage 1 model is released in [`fineweb-edu-124m-stage1-v1`](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1), and the final Stage 2 model in `fineweb-edu-124m-v1` (below).
 
 ### Stage 2: to 10B tokens
 
@@ -204,13 +211,52 @@ With the same prompts and sampling settings as the Stage 1 samples above (temper
 >
 > **The French Revolution began** when the oppressive French regime sought to develop a new world order in the world, a new empire, an entirely new set of values, a new religion, and a new way of living. …
 
-The text stays on topic and reads as fluent prose, but the facts are still wrong: 100 is not a prime number, and stored soil water is not "rain". Three samples per model are too few to compare the two models' writing, so the next step is a side-by-side inference notebook with more prompts and checkpoints.
+The text stays on topic and reads as fluent prose, but the facts are still wrong: 100 is not a prime number, and stored soil water is not "rain". Three samples per model are too few to compare the two models' writing; the [checkpoint comparison](#checkpoint-comparison) below uses 16 prompts, six checkpoints and GPT-2 124M.
 
-**The final model is released.** The [`fineweb-edu-124m-v1` release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1) has the FP16 weights, the tokenizer, the model card, the tokenized validation split and SHA-256 checksums. [`scripts/verify_release.py`](../scripts/verify_release.py) downloads them and recomputes the validation loss on a CPU: **2.9934**, against 2.9936 logged in training. The [model card](FineWebEdu/runs/full_v1/stage2_10B/model.json) and [`summary.json`](FineWebEdu/runs/full_v1/stage2_10B/summary.json) are also in the repo. The Stage 1 model and two mid-run checkpoints (steps 8,564 and 11,539) stay on Drive for the comparison.
+**The final model is released.** The [`fineweb-edu-124m-v1` release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1) has the FP16 weights, the tokenizer, the model card, the tokenized validation split and SHA-256 checksums. [`scripts/verify_release.py`](../scripts/verify_release.py) downloads them and recomputes the validation loss on a CPU: **2.9934**, against 2.9936 logged in training. The [model card](FineWebEdu/runs/full_v1/stage2_10B/model.json) and [`summary.json`](FineWebEdu/runs/full_v1/stage2_10B/summary.json) are also in the repo. The Stage 1 model is released too, in [`fineweb-edu-124m-stage1-v1`](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) with its own checksums; `python scripts/verify_release.py --stage1` checks it the same way (**3.1358** on a CPU, against 3.1359 logged). The pre-decay checkpoint and three mid-run checkpoints (steps 8,564, 11,539 and 18,993) stay on Drive; their results are in the comparison below.
+
+### Checkpoint comparison
+
+Lower validation loss is one measure. To see what the extra training tokens changed beyond it, the [inference comparison notebook](FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb) runs the same tests on six checkpoints from the run and on [OpenAI's GPT-2 124M](https://huggingface.co/openai-community/gpt2), the model Karpathy's [build-nanogpt](https://github.com/karpathy/build-nanogpt) measures its 124M runs against:
+
+- **Validation loss** on the training run's 512 fixed windows and on the full held-out split (this project's models only: GPT-2 uses a different tokenizer).
+- **HellaSwag**, all 10,042 validation examples, scored as in build-nanogpt: each ending's average per-token loss, lowest wins (`acc_norm`).
+- **30 factual probes** ("The capital of France is" → " Paris"): how often the right answer is the model's top guess.
+- **16 prompts**, greedy and three sampled seeds, 200 tokens each, with repetition (rep-4) and diversity (distinct-2) scores.
+
+| Model | Tokens | Validation loss, 512 windows | Full split | HellaSwag acc_norm | Probes, top-1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pre-decay checkpoint | 2.50B | 3.274 | 3.264 | 27.83% | 57% |
+| Stage 1 model (2.5B branch) | 3.00B | 3.136 | 3.126 | 28.62% | 67% |
+| Main run, step 8,564 | 4.49B | 3.205 | 3.195 | 28.67% | 60% |
+| Main run, step 11,539 | 6.05B | 3.176 | 3.167 | 29.47% | 53% |
+| Main run, step 18,993 | 9.96B | 2.995 | 2.985 | 31.31% | 70% |
+| **Final model** | **10.00B** | **2.994** | **2.984** | **31.19%** | **73%** |
+| OpenAI GPT-2 124M | — | — | — | 29.65% | 37% |
+
+![Validation loss, HellaSwag, factual probes and sampled-text diversity against training tokens, with GPT-2 124M as a dashed line](FineWebEdu/runs/full_v1/inference/progress.png)
+
+- **The final model scores 1.5 points above GPT-2 124M on HellaSwag** (31.19% vs 29.65%) with the same scoring code. GPT-2's 29.65% is within 0.1 points of the 29.55% build-nanogpt reports, which checks the code. One HellaSwag run has a standard error of about ±0.46 points. GPT-2 was trained on different data (OpenAI's WebText) with a different tokenizer, so this compares the two models, not the two training recipes.
+- **More tokens at a constant learning rate raised HellaSwag slowly**, from 27.83% at 2.5B tokens to 28.67% at 4.49B and 29.47% at 6.05B. The probes didn't follow (57%, 60%, 53%), but with 30 probes one fact is worth 3.3 points.
+- **Loss and HellaSwag rank the checkpoints differently.** The Stage 1 model has a lower validation loss than step 11,539 (3.126 vs 3.167 on the full split) after half the tokens, because its learning rate was decayed. Step 11,539 still scores higher on HellaSwag (29.47% vs 28.62%).
+- **Steps 18,993 and 19,073 show how much the measures move by chance.** They are 80 steps apart and differ by 0.12 points on HellaSwag (12 of 10,042 examples) and by one probe.
+- **Every model loops under greedy decoding**, GPT-2 included: rep-4 is at least 0.3 on all 16 prompts for all seven models. Sampling at temperature 0.8 and top-p 0.9 gives more varied text. Section 13 of the notebook reads two water-cycle completions closely, including why the final model's sampled text scores rep-4 0.41: it copies its own first sentences into a bulleted list.
+
+[`summary.csv`](FineWebEdu/runs/full_v1/inference/summary.csv) has the full table, and [`results.json`](FineWebEdu/runs/full_v1/inference/results.json) every measurement and completion.
+
+#### Test the models yourself
+
+The Stage 1 and final models are both released, so the comparison can be repeated without my Drive:
+
+1. [Open the inference notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb) and select **Runtime → Change runtime type → L4** (a T4 works too, in fp16).
+2. In Section 0, set `SOURCE = 'github'` and select **Runtime → Run all**.
+3. The notebook downloads both releases and checks them against their checksums, then runs every test on the Stage 1 model, the final model and GPT-2 124M: about 20 minutes on an L4. On an L4, the 512-window losses should come out at 3.1359 and 2.9936, as logged in training.
+4. Try your own prompts with all three models in the Section 11 playground.
 
 ### Run the notebooks
 
 1. **Token cache, on a CPU runtime.** Run the [LR sweep notebook](FineWebEdu/CS336_FineWebEdu_Llama124M_LR_Sweep.ipynb) once to build the first cache and tokenizer. Then **Run all** the training notebook on a CPU runtime to extend the cache to all of `sample/10BT`. It's resumable file by file.
 2. **Training, on an A100 or L4.** Select **Run all** in the training notebook. To stop, select **Runtime → Interrupt execution**: it finishes the current step and saves a checkpoint. To continue later, **Run all** again with the same `RUN_NAME`. The Stage 1 and Stage 2 notebooks' introductions have the details.
+3. **Comparison, on an L4.** **Run all** the inference notebook with `SOURCE = 'drive'` to evaluate every checkpoint in the run folder, about 6 minutes each. Results are cached per checkpoint, so a rerun after a disconnect continues where it stopped.
 
 Everything lives in `MyDrive/CS336_FineWebEdu_Llama124M/`: the token caches (about 21 GB), the run's metrics, the rolling and pre-decay checkpoints (1.4 GB each) and the exported FP16 models (0.23 GB each).

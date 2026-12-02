@@ -248,10 +248,23 @@ Lower validation loss is one measure. To see what the extra training tokens chan
 
 The Stage 1 and final models are both released, so the comparison can be repeated without my Drive:
 
-1. [Open the inference notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb) and select **Runtime → Change runtime type → L4** (a T4 works too, in fp16).
+1. [Open the inference notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb) and select **Runtime → Change runtime type → T4** (Colab's free tier) or **L4**.
 2. In Section 0, set `SOURCE = 'github'` and select **Runtime → Run all**.
-3. The notebook downloads both releases and checks them against their checksums, then runs every test on the Stage 1 model, the final model and GPT-2 124M: about 20 minutes on an L4. On an L4, the 512-window losses should come out at 3.1359 and 2.9936, as logged in training.
+3. The notebook downloads both releases and checks them against their checksums, then runs every test on the Stage 1 model, the final model and GPT-2 124M: 26 minutes on a T4, about 20 on an L4. The 512-window losses should come out within ±0.001 of the training log's 3.1359 and 2.9936.
 4. Try your own prompts with all three models in the Section 11 playground.
+
+A T4 has no fast bf16, so the notebook runs there in fp16. Run from the releases on a Colab T4, it gave the same results as the L4 run, within 0.1 points on HellaSwag:
+
+| | L4, bf16 | T4, fp16 | Training log |
+| --- | ---: | ---: | ---: |
+| Stage 1 model, 512-window validation loss | 3.1359 | 3.1358 | 3.1359 |
+| Final model, 512-window validation loss | 2.9936 | 2.9934 | 2.9936 |
+| Stage 1 model, HellaSwag acc_norm | 28.62% | 28.67% | — |
+| Final model, HellaSwag acc_norm | 31.19% | 31.25% | — |
+| GPT-2 124M, HellaSwag acc_norm | 29.65% | 29.56% | — |
+| GPT-2 124M, factual probes top-1 | 37% | 33% | — |
+
+The largest change is GPT-2's probes: one of 30 facts. The T4's losses are 0.0001–0.0002 lower than the L4's and match the CPU check in [`scripts/verify_release.py`](../scripts/verify_release.py) (3.1358 and 2.9934): fp16 keeps 10 bits of precision per number against bf16's 7, so its results sit closer to full fp32.
 
 ### Run the notebooks
 

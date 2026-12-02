@@ -142,6 +142,24 @@ We committed the [metrics](../CS336_Colab/TinyStories/runs/metrics.json) and [le
 
 **Next.** An inference notebook that loads the pre-decay checkpoint, the two mid-run checkpoints, the Stage 1 model and the final model, and compares their validation loss and completions side by side.
 
+## November 26 – December 1, 2026 · Checkpoint comparison, GPT-2 124M as a reference, and the Stage 1 release
+
+**The comparison is done.** An [inference notebook](../CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb) ran the same tests on six checkpoints from the run (pre-decay, the Stage 1 model, steps 8,564, 11,539 and 18,993, and the final model) and on OpenAI's GPT-2 124M: validation loss, all 10,042 HellaSwag validation examples, 30 factual probes, and 16 prompts with greedy and sampled decoding. The final model scored **31.19%** on HellaSwag, against **29.65%** for GPT-2 124M measured with the same code. [Results](../CS336_Colab/README.md#checkpoint-comparison).
+
+| Decision | Reason |
+| --- | --- |
+| Add OpenAI's GPT-2 124M as an outside reference, with its own tokenizer, and skip its validation loss and rep-4. | It's the model build-nanogpt compares its 124M runs against. Its HellaSwag score also checks the scoring code: 29.65% here against build-nanogpt's 29.55%. Validation loss and rep-4 count tokens, so they can't be compared across tokenizers. |
+| Release the Stage 1 model in its own tag, `fineweb-edu-124m-stage1-v1`, and add `--stage1` to `scripts/verify_release.py`. | Readers can compare two released models without my Drive. A separate tag leaves the `fineweb-edu-124m-v1` checksums untouched. On a CPU, the Stage 1 files gave **3.1358** against 3.1359 logged. |
+| Cache each model's results on Drive under a key that includes the precision. | Rerunning with a new model costs only that model. A T4 runs fp16, not the L4's bf16, so it gets a new key and a full rerun instead of mixing precisions in one table. |
+| Make the KV-cache check's tolerance relative to the largest logit. | GPT-2's check differed by 0.5, exactly one bf16 rounding step at its logit size, about ten times ours. Its cached generation was normal, so the absolute tolerance was the problem, not the cache. |
+| Load HellaSwag from Hugging Face (`Rowan/hellaswag`). | The raw GitHub file build-nanogpt downloads returned 404. |
+
+**Observed.** A stray comma at the start of every line in one copy of the notebook came from saving it in a browser-based Jupyter (Pyodide), which joined the stored output lines with commas. The model and the notebook's code weren't involved.
+
+**What we learned.** Validation loss and a downstream benchmark don't rank checkpoints the same way. The Stage 1 model, decayed after 3.0B tokens, has a lower validation loss than step 11,539 at 6.05B tokens (3.126 vs 3.167 on the full split), but step 11,539 scores higher on HellaSwag (29.47% vs 28.62%). Small differences need a noise floor: steps 18,993 and 19,073, 80 steps apart, differ by 0.12 points on HellaSwag, and one HellaSwag run has a standard error of about ±0.46 points.
+
+**Next.** SST-5 fine-tuning and small-scale post-training of the 124M model on Colab.
+
 ## Entry template
 
 Append a dated entry above this template.

@@ -23,6 +23,7 @@ CS336_Colab/
     ├── CS336_FineWebEdu_Llama124M_Trained_Stage_1.ipynb  # Full training, Stage 1 results
     ├── CS336_FineWebEdu_Llama124M_Trained_Stage_2.ipynb  # Full training, Stage 2 results
     ├── CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb  # Six checkpoints and GPT-2 124M, side by side
+    ├── CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb       # SST-5 fine-tuning (built, not run yet)
     └── runs/
         ├── lr_sweep_v1/
         │   ├── sweep_summary.json
@@ -274,6 +275,8 @@ The largest change is GPT-2's probes: one of 30 facts. The T4's losses are 0.000
 
 Everything lives in `MyDrive/CS336_FineWebEdu_Llama124M/`: the token caches (about 21 GB), the run's metrics, the rolling and pre-decay checkpoints (1.4 GB each) and the exported FP16 models (0.23 GB each).
 
-### Next: SST-5 fine-tuning (planned)
+### SST-5 fine-tuning (built, not run yet)
 
-The last notebook of this track will fine-tune the Stage 1 and final models, with GPT-2 124M as the reference, to label movie-review sentences on SST-5's five-point sentiment scale: zero-shot prompting, a linear probe, LoRA and full fine-tuning, 3 seeds each, on a T4. The notebook will be `FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb`, with its results in `FineWebEdu/runs/full_v1/sst5/`. Nothing has run yet; the [SST-5 plan](../docs/SST5-Plan.md#layout) has the layout and details.
+The [SST-5 notebook](FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb) fine-tunes the Stage 1 and final models, with GPT-2 124M as the reference, to label movie-review sentences on SST-5's five-point sentiment scale: zero-shot prompting, a linear probe, LoRA and full fine-tuning, with a learning-rate grid per model and 3 seeds, on a T4. It was checked end to end on a CPU with the real released models and a small stand-in dataset; it hasn't run on a GPU or on the real SST-5 files yet, so there are no results. The [SST-5 plan](../docs/SST5-Plan.md) has the details.
+
+To run it: [open it in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb), select a **T4**, choose `MODE = 'quick'` (the final model, 1 seed, one session) or `'full'` (all three models and the grid; keep `KEEP_RESULTS_ON_DRIVE = True` so a disconnect loses at most one run), and **Run all**. Results go to `runs/full_v1/sst5/`.

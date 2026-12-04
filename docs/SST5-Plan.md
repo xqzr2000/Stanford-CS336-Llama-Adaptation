@@ -2,7 +2,7 @@
 
 Take the pretrained 124.7M model, which only knows how to **predict the next token**, and teach it to **read a movie-review sentence and label its sentiment on a five-point scale**. Then measure how well it does on sentences it has never seen. That tells us how much useful knowledge pretraining put into the model.
 
-**Status:** planned. No SST-5 code exists yet. The work runs in one new notebook, `CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb` in [`CS336_Colab/FineWebEdu/`](../CS336_Colab/FineWebEdu/), designed for a Colab T4 ([layout](#layout)). SST-5 is the last piece of Tracks 1 and 2; after it, the repository pauses until [Track 3](Plan.md).
+**Status:** the notebook is built and was checked end to end on a CPU (December 4, 2026); it has not run on a GPU or on the real SST-5 files yet, so there are no results. The work runs in one new notebook, `CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb` in [`CS336_Colab/FineWebEdu/`](../CS336_Colab/FineWebEdu/), designed for a Colab T4 ([layout](#layout)). SST-5 is the last piece of Tracks 1 and 2; after it, the repository pauses until [Track 3](Plan.md).
 
 ## Why do this
 
@@ -39,7 +39,7 @@ At every position the model produces a **hidden state**, a vector of 768 numbers
             softmax → [0.02, 0.05, 0.10, 0.63, 0.20] → predict 3 (positive)
 ```
 
-- **Why the last token?** The model is causal, so only the last position has read the whole sentence. The earlier code appended `<|endoftext|>` and used that position.
+- **Why the last token?** The model is causal, so only the last position has read the whole sentence. Each sentence becomes `<|endoftext|> sentence <|endoftext|>`: the first marks a document start, as in pretraining, and the classifier uses the second. (The earlier code appended `<|endoftext|>` the same way.)
 - **Last real token, not last position.** Batches are padded on the right, so the code picks each sentence's own end-of-text position. Each model uses its own tokenizer and end-of-text token (32,000-entry vocabulary for ours, 50,257 for GPT-2).
 - **The new layer** has 768 × 5 + 5 = 3,845 parameters and starts random. Training uses cross-entropy over the 5 classes.
 
@@ -89,7 +89,9 @@ The comparison is between models, so no model should lose because a learning rat
 | LoRA (rank 8, alpha 16) | 1e-4, 3e-4, 1e-3 | 5 |
 | Full fine-tuning | 1e-5, 3e-5, 1e-4 | 4 |
 
-If the winning rate sits at the edge of its grid, the grid is extended. Shared settings: AdamW, gradient clipping at 1.0, dropout 0.1 before the head, batch size 32, sentences cut at 128 tokens. After each epoch, dev accuracy is measured and the best epoch's weights are kept. (The earlier code used 3e-5, dropout 0.1 and 128 tokens.)
+If the winning rate sits at an end of its grid and beats its neighbour, the next rate beyond it is tried too, up to twice; a tie goes to the rate closest to the middle of the grid. Shared settings: AdamW with weight decay 0.01 on weight matrices, gradient clipping at 1.0, dropout 0.1 before the head, batch size 32, sentences cut at 128 tokens, and a linear warmup over the first 6% of steps followed by a linear decay to zero at the last epoch. After each epoch, dev accuracy is measured and the best epoch's weights are kept. (The earlier code used 3e-5, dropout 0.1 and 128 tokens.)
+
+Two details keep the models comparable. GPT-2's own dropout (0.1 in its attention, residual and embedding layers) is switched off, because our Llama has none, so in both the only dropout is the one before the head. In full fine-tuning, our models' separate next-token head is frozen, since the classifier never uses it: 100.1M parameters train for our models and 124.4M for GPT-2, whose next-token head shares its weights with the input embeddings.
 
 ### Seeds and run count
 
@@ -106,16 +108,16 @@ A grid run can double as seed 1, saving 9 runs. The time per epoch is measured o
 
 ### Hardware and precision
 
-Designed for a **Colab T4**, the GPU of Colab's free tier, so readers can repeat it. The T4 has no fast bf16, so the options are fp32, or fp16 with loss scaling (`torch.amp.GradScaler`). fp32 is simpler and fits easily: weights, gradients and AdamW state take about 2 GB of the T4's 15 GB. fp16 uses the T4's tensor cores and may be much faster across ~50 runs. **One full fine-tuning epoch is timed both ways on the T4, and the faster one is kept** if its dev accuracy matches.
+Designed for a **Colab T4**, the GPU of Colab's free tier, so readers can repeat it. The T4 has no fast bf16, so the options are fp32, or fp16 with loss scaling (`torch.amp.GradScaler`). fp32 is simpler and fits easily: weights, gradients and AdamW state take about 2 GB of the T4's 15 GB. fp16 uses the T4's tensor cores and may be much faster across ~50 runs. **One full fine-tuning epoch of the final model is timed both ways on the T4, and the faster one is kept** if its dev accuracy after that epoch is within 2 points of fp32's. The measurement is saved to `timing.json`.
 
 ### Sessions and readers
 
 - Each run's results are saved to Drive when it finishes, and finished runs are skipped on restart, so a session that ends partway through the grid loses at most one run.
-- A **quick mode** for readers: the final model only, 1 seed, the chosen learning rates, all four methods, in one free Colab session. The full grid is one setting away.
+- A **quick mode** for readers: the final model only, 1 seed, one learning rate per method (`QUICK_LRS`), all four methods, in one free Colab session. Until the full run has chosen the rates, `QUICK_LRS` holds the middle of each grid. The full grid is one setting away.
 
 ### Honest evaluation and saved results
 
-Every choice is made on **dev**. **Test** runs once per chosen model and method, at the end; looking at test while still choosing would make its number optimistic.
+Every choice is made on **dev**. Test results are read once per chosen model and method, at the end; looking at test while still choosing would make its number optimistic. To avoid retraining, each run computes its test predictions at its best epoch but writes them to a separate `sealed_test/` file. Nothing reads those files until the test section, which opens only the runs that dev chose.
 
 Saved to `CS336_Colab/FineWebEdu/runs/full_v1/sst5/`: dev accuracy per epoch, the chosen learning rate and epoch, test accuracy (mean and spread over seeds), confusion matrices, and all settings and seeds. For zero-shot: the chosen prompt, and accuracy with and without calibration. The [layout](#layout) lists the files.
 
@@ -141,7 +143,7 @@ Saved to `CS336_Colab/FineWebEdu/runs/full_v1/sst5/`: dev accuracy per epoch, th
 | LoRA | Our own module, rank 8, on query and value projections, with handling for GPT-2's `Conv1D` |
 | Zero-shot | Prompt picked on dev; raw and calibrated accuracy reported |
 | Datasets | SST-5 only; CFIMDB left out |
-| Release | The best classifier **built on our final model**, chosen on dev, in its own release tag. GPT-2 stays a reference even if it scores higher. If LoRA wins, the release holds the adapter and head, plus a pointer to the base model's release. `scripts/verify_release.py --sst5` recomputes its test accuracy on a CPU |
+| Release | The best classifier **built on our final model**, chosen on dev, in its own release tag. GPT-2 stays a reference even if it scores higher. If LoRA or the linear probe wins, the release holds the adapters and head, or the head alone, plus a pointer to the base model's release. `scripts/verify_release.py --sst5` recomputes its test accuracy on a CPU |
 | Layout | One notebook in `CS336_Colab/FineWebEdu/`, results in `runs/full_v1/sst5/`, next to the inference comparison's `runs/full_v1/inference/` ([layout](#layout)) |
 | Post-training | Not on the 124.7M model. SFT and DPO move to [Track 3](Plan.md), Phase 6 |
 
@@ -179,11 +181,11 @@ CS336_Colab/FineWebEdu/
 | 11 | Export the classifier | The best classifier on the final model, chosen on dev, packaged on Drive for the release |
 | 12 | Playground | Classify your own sentences with the released classifier |
 
-Each run's results are cached on Drive under a key that includes the model, method, learning rate, seed and precision (for example `final_lora_lr3e-4_s1_fp16.json`), as the inference notebook keys its results by precision. A rerun skips finished runs.
+Each run's results are cached on Drive under a key that includes the model, method, learning rate, seed and precision (for example `final_lora_lr3e-4_s1_fp16.json`), as the inference notebook keys its results by precision. A rerun skips finished runs. The final model's runs also keep their best weights for the export; once a rate is chosen, the other rates' weights are deleted.
 
 ### Release
 
-A new tag, `fineweb-edu-124m-sst5-v1`, separate from the two base-model releases: the classifier's weights (the whole model in FP16, about 250 MB, or only the adapter and head if LoRA wins), the tokenizer, the label map, the model card and `SHA256SUMS.txt`. `scripts/verify_release.py --sst5` downloads it, checks the checksums and recomputes the test accuracy on a CPU, as `--stage1` does for the validation loss. Its run time will be measured, not estimated.
+A new tag, `fineweb-edu-124m-sst5-v1`, separate from the two base-model releases: the classifier's weights (the whole model in FP16, about 250 MB; the adapters and head if LoRA wins; the head alone if the linear probe wins), the tokenizer, the label map, the model card and `SHA256SUMS.txt`. `scripts/verify_release.py --sst5` downloads it, checks the checksums and recomputes the test accuracy in fp32 on a CPU, as `--stage1` does for the validation loss. The model card's accuracy is measured on the GPU, so the check allows one point (22 of 2,210 sentences). Its run time will be measured, not estimated.
 
 ## After SST-5
 

@@ -181,6 +181,25 @@ We committed the [metrics](../CS336_Colab/TinyStories/runs/metrics.json) and [le
 
 **Next.** Build the SST-5 notebook in `CS336_Colab/FineWebEdu/`: data loading from the pinned revision, the classifier head, and the fp32 and fp16 timing on a T4. After SST-5, the repository pauses until Track 3.
 
+## December 4, 2026 · Build the SST-5 notebook
+
+**Goal and setup.** Build [`CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb`](../CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb) to the [plan](SST5-Plan.md), and add `--sst5` to `scripts/verify_release.py` for the classifier's future release. Nothing has run on a GPU yet.
+
+| Decision | Reason |
+| --- | --- |
+| Compute each run's test predictions at its best epoch, but write them to a separate `sealed_test/` file that only Section 9 opens, for the runs dev chose. | Test is read only for chosen settings, without retraining anything or keeping every run's weights. |
+| Linear warmup over the first 6% of steps, then linear decay to zero; AdamW weight decay 0.01 on weight matrices. | The usual fine-tuning schedule. The plan didn't fix one, and the same schedule for every model keeps the comparison fair. |
+| Switch off GPT-2's internal dropout, and freeze our models' unused next-token head in full fine-tuning. | Our Llama has no dropout, so both now have only the dropout before the head. The head would get no gradient anyway; freezing it makes the trainable count honest (100.1M). |
+| Extend the grid only if the edge rate beats its neighbour; break ties toward the middle of the grid. | In a first check, ties at an edge triggered extensions that changed nothing. |
+| Put `<\|endoftext\|>` before each sentence as well as after it. | Pretraining documents start after `<\|endoftext\|>`, as the inference notebook's prompts do. |
+| Keep only the chosen rate's weights for the final model; delete the rest. | A full fine-tuning run's weights take 0.2 GB of Drive. |
+
+**Checked on a CPU.** The whole notebook ran end to end in both modes with the real released Stage 1 and final models, a small random GPT-2 with our tokenizer standing in for OpenAI's (Hugging Face isn't reachable from the build machine), and stand-in SST-5 files of the right sizes, of which 64/32/32 sentences were used. Right padding left the pooled hidden states unchanged (relative difference under 1e-6). LoRA left the models exactly unchanged at the start and changed them once B was nonzero. A rerun read every finished run from the cache. Exports of all three kinds (full fine-tuning, LoRA, linear probe) reloaded with `weights_only=True` and matched the training run's test predictions, and `verify_release.py --sst5` reproduced each one's accuracy. These numbers come from tiny stand-in data and say nothing about SST-5.
+
+**Still open.** The T4 itself (fp16 with `GradScaler`, fused AdamW, the timing comparison), the real SST-5 download, OpenAI's GPT-2 weights, and the run time.
+
+**Next.** Run the notebook on a Colab T4 in `'full'` mode, then fill in the results and the discussion.
+
 ## Entry template
 
 Append a dated entry above this template.

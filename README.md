@@ -180,7 +180,7 @@ Stanford-CS336-Llama-Adaptation/
 ├── CS336_Colab/
 │   ├── README.md                        # Experiments, plots, results, and Colab instructions
 │   ├── TinyStories/                     # 22.7M model: training, trained demo, run metrics
-│   └── FineWebEdu/                      # 124.7M model: LR sweep, Stage 1 and 2, inference comparison, run metrics
+│   └── FineWebEdu/                      # 124.7M model: LR sweep, Stage 1 and 2, inference comparison, SST-5, run metrics
 ├── docs/
 │   ├── Plan.md                          # Future GPT-2 XL-level training plan and budget
 │   ├── SST5-Plan.md                     # Planned SST-5 fine-tuning of the 124.7M models
@@ -188,7 +188,7 @@ Stanford-CS336-Llama-Adaptation/
 │   ├── Learning-Progress.md             # Chronological experiments and troubleshooting
 │   └── cloud-walker-Modal.md            # Modal infrastructure and spending lessons
 ├── scripts/
-│   ├── verify_release.py                # Download a 124.7M release and reproduce its validation loss on a CPU
+│   ├── verify_release.py                # Download a 124.7M release and reproduce its validation loss on a CPU (--sst5: the classifier's test accuracy)
 │   └── plot_stage2_curves.py            # Redraw the Stage 2 plot from the committed metrics
 ├── .devcontainer/                       # Development environment configuration
 ├── pyproject.toml                       # Python project dependencies and tooling
@@ -201,7 +201,7 @@ For the FineWeb-Edu models, [open the inference comparison notebook in Colab](ht
 
 ## 6. Next steps
 
-1. **Fine-tune the 124.7M models on SST-5 sentiment classification** on a Colab T4: the Stage 1 and final models, with OpenAI's GPT-2 124M as the outside reference, each by zero-shot prompting, a linear probe, LoRA and full fine-tuning, with 3 seeds. This is **planned**, not a completed result ([plan](docs/SST5-Plan.md)). It is the last piece of Tracks 1 and 2; the repository then pauses until Track 3. Small-scale SFT and DPO on the 124.7M model are no longer planned: post-training moves to Track 3.
+1. **Fine-tune the 124.7M models on SST-5 sentiment classification** on a Colab T4: the Stage 1 and final models, with OpenAI's GPT-2 124M as the outside reference, each by zero-shot prompting, a linear probe, LoRA and full fine-tuning, with 3 seeds. The [notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb) is built and was checked on a CPU, but hasn't run on a GPU yet, so there are **no results** ([plan](docs/SST5-Plan.md)). It is the last piece of Tracks 1 and 2; the repository then pauses until Track 3. Small-scale SFT and DPO on the 124.7M model are no longer planned: post-training moves to Track 3.
 2. **Build the Modal multi-GPU pipeline** behind small, testable milestones; measure actual throughput and cost before committing to a ~1–1.4B training run.
 3. **Evaluate honestly** against GPT-2 XL's CORE reference, report additional model behavior and limitations, and publish both successes and unsuccessful attempts.
 

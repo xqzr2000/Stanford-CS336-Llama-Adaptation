@@ -276,4 +276,4 @@ Everything lives in `MyDrive/CS336_FineWebEdu_Llama124M/`: the token caches (abo
 
 ### Next: SST-5 fine-tuning (planned)
 
-The last notebook of this track will fine-tune the Stage 1 and final models, with GPT-2 124M as the reference, to label movie-review sentences on SST-5's five-point sentiment scale: zero-shot prompting, a linear probe, LoRA and full fine-tuning, 3 seeds each, on a T4. Nothing has run yet; the [SST-5 plan](../docs/SST5-Plan.md) has the details.
+The last notebook of this track will fine-tune the Stage 1 and final models, with GPT-2 124M as the reference, to label movie-review sentences on SST-5's five-point sentiment scale: zero-shot prompting, a linear probe, LoRA and full fine-tuning, 3 seeds each, on a T4. The notebook will be `FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb`, with its results in `FineWebEdu/runs/full_v1/sst5/`. Nothing has run yet; the [SST-5 plan](../docs/SST5-Plan.md#layout) has the layout and details.

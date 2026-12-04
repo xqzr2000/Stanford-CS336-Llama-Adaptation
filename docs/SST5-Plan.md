@@ -2,7 +2,7 @@
 
 Take the pretrained 124.7M model, which only knows how to **predict the next token**, and teach it to **read a movie-review sentence and label its sentiment on a five-point scale**. Then measure how well it does on sentences it has never seen. That tells us how much useful knowledge pretraining put into the model.
 
-**Status:** planned. No SST-5 code exists yet. The work runs in a new notebook in [`CS336_Colab/FineWebEdu/`](../CS336_Colab/FineWebEdu/), designed for a Colab T4. SST-5 is the last piece of Tracks 1 and 2; after it, the repository pauses until [Track 3](Plan.md).
+**Status:** planned. No SST-5 code exists yet. The work runs in one new notebook, `CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb` in [`CS336_Colab/FineWebEdu/`](../CS336_Colab/FineWebEdu/), designed for a Colab T4 ([layout](#layout)). SST-5 is the last piece of Tracks 1 and 2; after it, the repository pauses until [Track 3](Plan.md).
 
 ## Why do this
 
@@ -117,7 +117,7 @@ Designed for a **Colab T4**, the GPU of Colab's free tier, so readers can repeat
 
 Every choice is made on **dev**. **Test** runs once per chosen model and method, at the end; looking at test while still choosing would make its number optimistic.
 
-Saved to `CS336_Colab/FineWebEdu/runs/`: dev accuracy per epoch, the chosen learning rate and epoch, test accuracy (mean and spread over seeds), a confusion matrix, and all settings and seeds. For zero-shot: the chosen prompt, and accuracy with and without calibration.
+Saved to `CS336_Colab/FineWebEdu/runs/full_v1/sst5/`: dev accuracy per epoch, the chosen learning rate and epoch, test accuracy (mean and spread over seeds), confusion matrices, and all settings and seeds. For zero-shot: the chosen prompt, and accuracy with and without calibration. The [layout](#layout) lists the files.
 
 ## Hypotheses, written before any run
 
@@ -141,8 +141,49 @@ Saved to `CS336_Colab/FineWebEdu/runs/`: dev accuracy per epoch, the chosen lear
 | LoRA | Our own module, rank 8, on query and value projections, with handling for GPT-2's `Conv1D` |
 | Zero-shot | Prompt picked on dev; raw and calibrated accuracy reported |
 | Datasets | SST-5 only; CFIMDB left out |
-| Release | The best classifier **built on our final model**, chosen on dev, in its own release tag. GPT-2 stays a reference even if it scores higher. If LoRA wins, the release holds the adapter and head, plus a pointer to the base model's release |
+| Release | The best classifier **built on our final model**, chosen on dev, in its own release tag. GPT-2 stays a reference even if it scores higher. If LoRA wins, the release holds the adapter and head, plus a pointer to the base model's release. `scripts/verify_release.py --sst5` recomputes its test accuracy on a CPU |
+| Layout | One notebook in `CS336_Colab/FineWebEdu/`, results in `runs/full_v1/sst5/`, next to the inference comparison's `runs/full_v1/inference/` ([layout](#layout)) |
 | Post-training | Not on the 124.7M model. SFT and DPO move to [Track 3](Plan.md), Phase 6 |
+
+## Layout
+
+SST-5 evaluates two checkpoints of the `full_v1` run, with GPT-2 as a reference, as the inference comparison does. So it follows that notebook's layout: the notebook sits beside the other FineWeb-Edu notebooks, and its results go next to `runs/full_v1/inference/`.
+
+```text
+CS336_Colab/FineWebEdu/
+├── CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb   # committed with its saved outputs
+└── runs/full_v1/sst5/
+    ├── summary.csv       # one row per model × method: chosen LR and epoch, dev and test accuracy (mean ± spread)
+    ├── results.json      # every run: settings, seed, dev accuracy per epoch, test accuracy, zero-shot prompts
+    ├── timing.json       # one T4 epoch in fp32 and in fp16
+    ├── accuracy.png      # 3 models × 4 methods, with the spread over seeds
+    ├── confusion.png     # confusion matrices of the chosen settings
+    └── classifier.json   # model card of the released classifier
+```
+
+### Notebook sections
+
+| § | Section | What it does |
+| --- | --- | --- |
+| 0 | Settings | `SOURCE = 'github'` or `'drive'`; `MODE = 'quick'` (final model, 1 seed) or `'full'` (the whole grid); `PRECISION` |
+| 1 | Setup | Download both releases and check them against their checksums; load GPT-2 124M from Hugging Face |
+| 2 | SST-5 data | The pinned revision, split sizes, class counts and the majority-class baseline |
+| 3 | Classifier | Last-token pooling and the 768 → 5 head; a check that right padding leaves the output unchanged |
+| 4 | Precision timing | One full fine-tuning epoch in fp32 and in fp16 with `GradScaler` on the T4, then `PRECISION` is fixed |
+| 5 | Zero-shot | Prompt wordings compared on dev; raw and calibrated accuracy |
+| 6 | Linear probe | Hidden states computed once per model and saved; the learning-rate grid and seeds |
+| 7 | LoRA | The module, a check that it leaves the model unchanged at the start (B = 0), the grid and seeds |
+| 8 | Full fine-tuning | The grid and seeds |
+| 9 | Test | One test run per chosen model and method; the results table and confusion matrices |
+| 10 | Results against the hypotheses | Each hypothesis above, confirmed or not |
+| 11 | Export the classifier | The best classifier on the final model, chosen on dev, packaged on Drive for the release |
+| 12 | Playground | Classify your own sentences with the released classifier |
+
+Each run's results are cached on Drive under a key that includes the model, method, learning rate, seed and precision (for example `final_lora_lr3e-4_s1_fp16.json`), as the inference notebook keys its results by precision. A rerun skips finished runs.
+
+### Release
+
+A new tag, `fineweb-edu-124m-sst5-v1`, separate from the two base-model releases: the classifier's weights (the whole model in FP16, about 250 MB, or only the adapter and head if LoRA wins), the tokenizer, the label map, the model card and `SHA256SUMS.txt`. `scripts/verify_release.py --sst5` downloads it, checks the checksums and recomputes the test accuracy on a CPU, as `--stage1` does for the validation loss. Its run time will be measured, not estimated.
 
 ## After SST-5
 

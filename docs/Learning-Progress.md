@@ -162,6 +162,24 @@ We committed the [metrics](../CS336_Colab/TinyStories/runs/metrics.json) and [le
 
 **Next.** SST-5 fine-tuning and small-scale post-training of the 124M model on Colab.
 
+## December 4, 2026 · Plan SST-5, and move post-training to Track 3
+
+**Goal.** Plan the last piece of Tracks 1 and 2 before writing any code: fine-tuning the 124.7M models on SST-5, five-class sentiment of movie-review sentences. The [SST-5 plan](SST5-Plan.md) has the methods, settings and hypotheses.
+
+| Decision | Reason |
+| --- | --- |
+| Fine-tune the Stage 1 model, the final model and OpenAI's GPT-2 124M. | The two released models continue the checkpoint comparison, and anyone can download them. GPT-2 stays the outside reference, as in the inference comparison. |
+| Run zero-shot prompting, a linear probe, LoRA and full fine-tuning. | CMU 11-711's assignment uses zero-shot, LoRA and full fine-tuning. The linear probe adds a measure of how much sentiment the frozen hidden states already hold. |
+| Pick each model's learning rate from a small grid on dev, then run 3 seeds and test once. | The comparison is between models, so none should lose because a rate was tuned for another. With 2,210 test sentences one run's accuracy has a standard error of about ±1 point, and seeds can move fine-tuning by more. |
+| Design for a Colab T4, and time one epoch in fp32 and in fp16 with `GradScaler` before choosing. | Most readers can't get an L4. fp32 is simpler and fits in about 2 GB; fp16 may be much faster across about 50 runs. |
+| SST-5 only; CFIMDB left out. | One dataset done carefully, before the pause. |
+| Release the best classifier built on the final model, chosen on dev. | The release should show this project's model. GPT-2 stays a reference even if it scores higher. |
+| Drop small-scale SFT and DPO on the 124.7M model; post-training moves to Track 3, Phase 6. | At 124.7M the lessons are mostly specific to that model. Track 3's hard parts differ: a chat template, multi-GPU data, and a model large enough for its answers to mean something. Track 3 runs its SFT and DPO code on a tiny model first, before paying for H100 time. |
+
+**Hypothesis worth recording before the runs.** GPT-2 124M may beat our models on SST-5, although the final model scored higher on HellaSwag. FineWeb-Edu is filtered for educational text, which likely removes much review-style writing, and GPT-2's WebText probably holds more of it.
+
+**Next.** Build the SST-5 notebook in `CS336_Colab/FineWebEdu/`: data loading from the pinned revision, the classifier head, and the fp32 and fp16 timing on a T4. After SST-5, the repository pauses until Track 3.
+
 ## Entry template
 
 Append a dated entry above this template.

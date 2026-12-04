@@ -151,7 +151,7 @@ Rather than reproduce GPT-2 XL's 2019 architecture exactly, I plan to write a mo
 | **Implementation** | Write and test the model, tokenizer/data pipeline, optimizer, distributed training, evaluation, and resumable checkpoints |
 | **Compute** | One Modal node with **8×H100 GPUs**, subject to availability and measured throughput |
 | **Budget** | **USD 180–290 estimated across phases**, *not* a guaranteed price; stop or resize the run if the pilot exceeds the cap |
-| **Optional next step** | Supervised fine-tuning into a small chat model; additional post-training only if justified by results and budget |
+| **Optional next step** | Supervised fine-tuning into a small chat model; DPO or other post-training only if justified by results and budget. This is the project's only post-training: the 124.7M model gets SST-5 fine-tuning instead |
 
 This benchmark is a **specific evaluation target**, not proof of broad equivalence in language understanding or reasoning. The original GPT-2 checkpoint scored **0.256525** on DCLM CORE in nanochat's evaluation; whether my own model can reach it is an open experiment. **Track 3 code and training results have not been completed yet.**
 
@@ -183,6 +183,7 @@ Stanford-CS336-Llama-Adaptation/
 │   └── FineWebEdu/                      # 124.7M model: LR sweep, Stage 1 and 2, inference comparison, run metrics
 ├── docs/
 │   ├── Plan.md                          # Future GPT-2 XL-level training plan and budget
+│   ├── SST5-Plan.md                     # Planned SST-5 fine-tuning of the 124.7M models
 │   ├── Runbook.md                       # Checks for paid training runs
 │   ├── Learning-Progress.md             # Chronological experiments and troubleshooting
 │   └── cloud-walker-Modal.md            # Modal infrastructure and spending lessons
@@ -200,7 +201,7 @@ For the FineWeb-Edu models, [open the inference comparison notebook in Colab](ht
 
 ## 6. Next steps
 
-1. **Experiment with downstream tasks** using copies of the 124.7M checkpoint: SST-5 sentiment fine-tuning, followed by small-scale SFT and possibly DPO. These are **planned**, not completed results.
+1. **Fine-tune the 124.7M models on SST-5 sentiment classification** on a Colab T4: the Stage 1 and final models, with OpenAI's GPT-2 124M as the outside reference, each by zero-shot prompting, a linear probe, LoRA and full fine-tuning, with 3 seeds. This is **planned**, not a completed result ([plan](docs/SST5-Plan.md)). It is the last piece of Tracks 1 and 2; the repository then pauses until Track 3. Small-scale SFT and DPO on the 124.7M model are no longer planned: post-training moves to Track 3.
 2. **Build the Modal multi-GPU pipeline** behind small, testable milestones; measure actual throughput and cost before committing to a ~1–1.4B training run.
 3. **Evaluate honestly** against GPT-2 XL's CORE reference, report additional model behavior and limitations, and publish both successes and unsuccessful attempts.
 

@@ -2,7 +2,7 @@
 
 Train a GPT-2 XL-class language model from random weights on one Modal 8×H100 node, then fine-tune it into a small chat model. The target is **GPT-2 XL's capability, not its exact recipe**: a DCLM CORE score of at least **0.2565**, the score of OpenAI's 1.5B GPT-2, reached with a modern training recipe for a small fraction of the classic cost.
 
-This is Track 3. Tracks 1 and 2 (TinyStories and the 124M FineWeb-Edu model) run on Colab. SST-5 fine-tuning and post-training for the 124M model also stay on Colab, after Track 2's Stage 2.
+This is Track 3. Tracks 1 and 2 (TinyStories and the 124M FineWeb-Edu model) run on Colab, and so does SST-5 fine-tuning of the 124M model ([plan](SST5-Plan.md)). Post-training happens only here, in Phase 6: small-scale SFT and DPO on the 124M model were dropped on December 4, 2026, because what they would teach is mostly specific to that model.
 
 **Status:** planned. No Track 3 code exists yet. This plan comes first, and the code follows one phase at a time, each in its own pull request.
 
@@ -34,7 +34,7 @@ Both teach multi-GPU training, a larger data pipeline and the operations of a lo
 | Tokenizer | A new 32,768-entry BPE, with chat special tokens reserved from the start | Track 2's 32,000-entry tokenizer has no chat tokens, and adding them later means resizing the embeddings |
 | Data | FineWeb-Edu `sample/100BT`, about 15B tokens (≈30 GB as `uint16`) | Keeps continuity with Track 2. nanochat later switched to NVIDIA ClimbMix, which reached GPT-2 sooner; we can test that in the rehearsal |
 | Evaluation | CORE (the DCLM suite, GPT-2 XL = 0.2565), validation bits per byte, HellaSwag | Bits per byte doesn't depend on the tokenizer, so it also compares with Track 2 |
-| Chat | SFT on conversation data such as SmolTalk, with the loss only on assistant tokens. RL on GSM8K optional | Chat evaluation: ARC, MMLU, GSM8K |
+| Chat | SFT on conversation data such as SmolTalk, with the loss only on assistant tokens. DPO, or RL on GSM8K, optional | Chat evaluation: ARC, MMLU, GSM8K |
 
 ## Phases, gates and spending caps
 
@@ -48,7 +48,7 @@ Each phase has a spending cap and a gate: the next phase starts only when the ga
 | 3. Pilot | 8×H100: a 10-minute smoke run at depth 12, then about 200 steps at the target depth; save and resume across function calls | Modal | Measured tokens/s, MFU and memory; the projected full-run cost fits the Phase 5 cap | 30 |
 | 4. Rehearsal | A complete run at depth 12, the whole schedule, ending with its CORE score | Modal 8×H100 | Loss curve and CORE in line with nanochat's small models; the schedule and learning rates behave as planned | 20 |
 | 5. Full run | Depth 24–26 to CORE ≥ 0.2565 | Modal 8×H100 | — | Set from the pilot; expected 100–200 |
-| 6. Chat | SFT (and optionally RL), chat evaluation, FP16 export; chat on Colab | Modal, then Colab | — | 20 |
+| 6. Chat | A few minutes of the SFT and DPO code on a tiny model; then SFT (and optionally DPO or RL), chat evaluation, FP16 export; chat on Colab | Colab, then Modal, then Colab | The tiny-model run's loss falls and only assistant tokens count in the SFT loss, before renting the node | 20 |
 
 **Expected total: about USD 180–290**, of which up to USD 60 is spent on phases 1–4 before committing to the full run. Modal's Starter plan includes USD 30 of compute credits each month, which covers a phase like the data work in one month. Spreading the early phases over a few months lets the credits pay for much of them.
 
@@ -72,6 +72,6 @@ Check [Modal pricing](https://modal.com/pricing) before each phase; the numbers 
 | Stanford CS336 A2, Systems | Track 3: DDP across 8 GPUs, sharded optimizer state, profiling, MFU and memory measurement |
 | Stanford CS336 A3–A4, Scaling and data | Track 3: the depth dial and tokens-per-parameter choice, the data pipeline and its manifest |
 | Stanford CS336 A5, Alignment | Track 3 Phase 6: SFT, and optionally RL on GSM8K |
-| CMU 11-711, Build Your Own Llama | Llama blocks, sampling, SST-5 fine-tuning (Track 2's model, on Colab) |
+| CMU 11-711, Build Your Own Llama | Llama blocks, sampling, SST-5 fine-tuning by zero-shot prompting, LoRA and full fine-tuning (Track 2's models, on Colab; [plan](SST5-Plan.md)) |
 
 [Stanford CS336](https://cs336.stanford.edu/) · [nanochat](https://github.com/karpathy/nanochat) · [llm.c GPT-2 1.5B](https://github.com/karpathy/llm.c/discussions/677) · [Runbook](Runbook.md) · [Learning progress](Learning-Progress.md) · [Modal journal](cloud-walker-Modal.md)

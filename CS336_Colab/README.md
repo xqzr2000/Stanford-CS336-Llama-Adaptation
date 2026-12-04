@@ -273,3 +273,7 @@ The largest change is GPT-2's probes: one of 30 facts. The T4's losses are 0.000
 3. **Comparison, on an L4.** **Run all** the inference notebook with `SOURCE = 'drive'` to evaluate every checkpoint in the run folder, about 6 minutes each. Results are cached per checkpoint, so a rerun after a disconnect continues where it stopped.
 
 Everything lives in `MyDrive/CS336_FineWebEdu_Llama124M/`: the token caches (about 21 GB), the run's metrics, the rolling and pre-decay checkpoints (1.4 GB each) and the exported FP16 models (0.23 GB each).
+
+### Next: SST-5 fine-tuning (planned)
+
+The last notebook of this track will fine-tune the Stage 1 and final models, with GPT-2 124M as the reference, to label movie-review sentences on SST-5's five-point sentiment scale: zero-shot prompting, a linear probe, LoRA and full fine-tuning, 3 seeds each, on a T4. Nothing has run yet; the [SST-5 plan](../docs/SST5-Plan.md) has the details.

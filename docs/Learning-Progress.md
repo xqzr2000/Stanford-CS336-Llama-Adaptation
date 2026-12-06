@@ -214,6 +214,30 @@ We committed the [metrics](../CS336_Colab/TinyStories/runs/metrics.json) and [le
 
 **Next.** Rerun on the T4, then commit the results files from Drive, the run notebook with its outputs, and the write-up.
 
+## December 6, 2026 · SST-5 results, and the repository pauses
+
+**Goal and setup.** Rerun the [SST-5 notebook](../CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb) on a Colab T4 with the standardized linear probe, then record the results. The [run notebook](../CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuned.ipynb) keeps every output; the result files are in [`runs/full_v1/sst5/`](../CS336_Colab/FineWebEdu/runs/full_v1/sst5/).
+
+**The run.** 52 training runs and 87 minutes of training in fp16 (2.41× as fast as fp32; dev accuracy after one epoch within 0.4 points). This run retrained every method from scratch rather than reading the first run's cache, and it reproduced the first run's numbers exactly for every method that hadn't changed: the same dev accuracies, chosen rates and test accuracies. The probe now converges: its training loss falls smoothly and the best epochs sit mid-run (32–96 of 100).
+
+| SST-5 test accuracy | Stage 1 (3B tokens) | Final (10B tokens) | GPT-2 124M |
+| --- | ---: | ---: | ---: |
+| Zero-shot (raw / calibrated) | 24.6% / 29.2% | 27.1% / 26.7% | 33.3% / 36.3% |
+| Linear probe | 42.9% ± 0.6 | 46.2% ± 0.9 | 46.7% ± 0.3 |
+| LoRA | 50.3% ± 0.4 | 50.8% ± 1.2 | 50.2% ± 1.9 |
+| Full fine-tuning | 51.2% ± 1.3 | 52.2% ± 1.3 | 52.2% ± 1.0 |
+
+**What I learned.**
+- **Fine-tuning hides pretraining differences that the frozen features show.** The final model's probe is 3.3 points above Stage 1's; after LoRA or full fine-tuning, the gap is within the seeds' spread.
+- **A model can win one benchmark and lose another.** The final model beats GPT-2 124M on HellaSwag but trails it by 6 points or more at zero-shot SST-5, and the two tie once fine-tuned.
+- **LoRA is nearly as good at 0.2% of the parameters**, within 1–2 points of full fine-tuning.
+- **A linear probe needs standardized features.** Without them, the first run's probe was undertrained, and that would have overstated how much fine-tuning adds.
+- **Choosing on dev means living with the choice.** Dev picked LoRA (mean dev 50.0% against 49.7%), while full fine-tuning scored higher on test; the two are within noise, and the release keeps the dev choice.
+
+**Released.** [`fineweb-edu-124m-sst5-v1`](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1): LoRA on the final model, seed 2, 51.6% test accuracy, 0.5 MiB of adapters and head on top of the final model's release. `verify_release.py --sst5` checks it on a CPU; that check on the published files is still to be run.
+
+**Next.** Tracks 1 and 2 are complete, and the repository pauses here. Track 3 comes next, with post-training on its larger model.
+
 ## Entry template
 
 Append a dated entry above this template.

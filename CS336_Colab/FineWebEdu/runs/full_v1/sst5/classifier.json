@@ -1,0 +1,59 @@
+{
+ "name": "llama124m-final-sst5",
+ "release_tag": "fineweb-edu-124m-sst5-v1",
+ "task": "SST-5: five-class sentiment of single movie-review sentences",
+ "labels": [
+  "very negative",
+  "negative",
+  "neutral",
+  "positive",
+  "very positive"
+ ],
+ "method": "LoRA",
+ "learning_rate": 0.0003,
+ "seed": 2,
+ "epoch": 4,
+ "max_epochs": 5,
+ "dev_accuracy": 0.5031789282470481,
+ "test_accuracy": 0.5158371040723982,
+ "test_accuracy_at_training": 0.5158371040723982,
+ "test_predictions_agreeing_with_training": 1.0,
+ "test_accuracy_over_seeds": {
+  "mean": 0.5082956259426847,
+  "sd": 0.012286824648214952,
+  "seeds": [
+   1,
+   2,
+   3
+  ]
+ },
+ "chosen_by": "dev accuracy: the method with the best mean over seeds, then its seed with the best dev accuracy",
+ "files": {
+  "weights": "cs336-llama124m-final-sst5-lora-fp16.pt",
+  "tokenizer": "tokenizer.json"
+ },
+ "base_model": {
+  "release": "fineweb-edu-124m-v1",
+  "file": "cs336-llama124m-final-fp16.pt",
+  "sha256": "74fae73f684018cbbf800f0e1c9c078348d177ac11fe57b9d444419344040d9d",
+  "needed": true
+ },
+ "dataset": {
+  "repo": "SetFit/sst5",
+  "revision": "e51bdcd8cd3a30da231967c1a249ba59361279a3",
+  "sizes": {
+   "train": 8544,
+   "dev": 1101,
+   "test": 2210
+  }
+ },
+ "input": "<|endoftext|> + sentence + <|endoftext|>, classified at the last <|endoftext|>",
+ "max_tokens": 128,
+ "parameters": 124918277,
+ "trainable_parameters": 249605,
+ "training_precision": "fp16",
+ "device": "Tesla T4",
+ "trained": "2026-12-06 21:16 UTC",
+ "tokenizer_sha256": "ffd28a61329a640749692a356a0b259d4a7ceb987b408fb2305a03ebc3c50cde",
+ "license": "MIT"
+}

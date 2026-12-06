@@ -1,0 +1,37 @@
+{
+ "gpu": "Tesla T4",
+ "model": "final",
+ "lr": 3e-05,
+ "seed": 1,
+ "settings": {
+  "sst5_revision": "e51bdcd8cd3a30da231967c1a249ba59361279a3",
+  "max_tokens": 128,
+  "batch_size": 32,
+  "dropout": 0.1,
+  "grad_clip": 1.0,
+  "weight_decay": 0.01,
+  "warmup_fraction": 0.06,
+  "lora_rank": 8,
+  "lora_alpha": 16,
+  "data_limit": null
+ },
+ "entries": {
+  "fp32": {
+   "seconds per epoch": 71.01,
+   "tokens per second": 3132,
+   "peak memory (GiB)": 3.63,
+   "dev accuracy after 1 epoch": 0.4768392370572207
+  },
+  "fp16": {
+   "seconds per epoch": 29.46,
+   "tokens per second": 7550,
+   "peak memory (GiB)": 3.16,
+   "dev accuracy after 1 epoch": 0.48047229791099
+  }
+ },
+ "speedup": 2.410386965376782,
+ "dev_gap": 0.0036330608537692988,
+ "chosen": "fp16",
+ "measured": "2026-12-06 20:40 UTC",
+ "torch": "2.14.1+cu130"
+}

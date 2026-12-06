@@ -23,7 +23,8 @@ CS336_Colab/
     ├── CS336_FineWebEdu_Llama124M_Trained_Stage_1.ipynb  # Full training, Stage 1 results
     ├── CS336_FineWebEdu_Llama124M_Trained_Stage_2.ipynb  # Full training, Stage 2 results
     ├── CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb  # Six checkpoints and GPT-2 124M, side by side
-    ├── CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb       # SST-5 fine-tuning (built, not run yet)
+    ├── CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb       # SST-5 fine-tuning, clean: run it yourself
+    ├── CS336_FineWebEdu_Llama124M_SST5_Finetuned.ipynb        # SST-5 fine-tuning, the full run with outputs
     └── runs/
         ├── lr_sweep_v1/
         │   ├── sweep_summary.json
@@ -46,10 +47,18 @@ CS336_Colab/
             │   ├── summary.json
             │   └── training_curves.png
             │
-            └── inference/
-                ├── summary.csv                  # One row per model: losses, HellaSwag, probes, repetition
-                ├── results.json                 # Everything measured, including every completion
-                └── progress.png                 # The measures against training tokens
+            ├── inference/
+            │   ├── summary.csv                  # One row per model: losses, HellaSwag, probes, repetition
+            │   ├── results.json                 # Everything measured, including every completion
+            │   └── progress.png                 # The measures against training tokens
+            │
+            └── sst5/
+                ├── summary.csv                  # One row per model and method: chosen setting, dev and test accuracy
+                ├── results.json                 # Every run: settings, dev accuracy per epoch, confusion matrices
+                ├── timing.json                  # One T4 epoch in fp32 and in fp16
+                ├── classifier.json              # Model card of the released classifier
+                ├── accuracy.png
+                └── confusion.png
 ```
 
 ## TinyStories
@@ -275,8 +284,35 @@ The largest change is GPT-2's probes: one of 30 facts. The T4's losses are 0.000
 
 Everything lives in `MyDrive/CS336_FineWebEdu_Llama124M/`: the token caches (about 21 GB), the run's metrics, the rolling and pre-decay checkpoints (1.4 GB each) and the exported FP16 models (0.23 GB each).
 
-### SST-5 fine-tuning (built, not run yet)
+### SST-5 fine-tuning
 
-The [SST-5 notebook](FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb) fine-tunes the Stage 1 and final models, with GPT-2 124M as the reference, to label movie-review sentences on SST-5's five-point sentiment scale: zero-shot prompting, a linear probe, LoRA and full fine-tuning, with a learning-rate grid per model and 3 seeds, on a T4. It was checked end to end on a CPU with the real released models and a small stand-in dataset; it hasn't run on a GPU or on the real SST-5 files yet, so there are no results. The [SST-5 plan](../docs/SST5-Plan.md) has the details.
+After pretraining, the models were taught a task they never saw: label one movie-review sentence on [SST-5](https://huggingface.co/datasets/SetFit/sst5)'s five-point sentiment scale, from "very negative" to "very positive". The Stage 1 and final models and OpenAI's GPT-2 124M each went through four methods: zero-shot prompting, a linear probe on the frozen hidden states, LoRA (rank 8 on the attention's query and value projections) and full fine-tuning. For every model and trained method, 3 learning rates (more when the best sat at an end of the grid) were tried on the dev split, and the best ran with 3 seeds; the test split was read once, for the chosen settings. The [SST-5 plan](../docs/SST5-Plan.md) explains each choice.
 
-To run it: [open it in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb), select a **T4**, choose `MODE = 'quick'` (the final model, 1 seed, one session) or `'full'` (all three models and the grid; keep `KEEP_RESULTS_ON_DRIVE = True` so a disconnect loses at most one run), and **Run all**. Results go to `runs/full_v1/sst5/`.
+The [run notebook](FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuned.ipynb) is the record: 52 training runs and 87 minutes of training on a Colab T4, in fp16 (2.41× as fast as fp32, with the same dev accuracy within 0.4 points). SST-5 test accuracy, as mean ± standard deviation over 3 seeds in points (majority-class baseline 23.1%, random 20%):
+
+| Method | Stage 1 (3B tokens) | Final (10B tokens) | GPT-2 124M |
+| --- | ---: | ---: | ---: |
+| Zero-shot | 24.6% | 27.1% | 33.3% |
+| Zero-shot, calibrated | 29.2% | 26.7% | 36.3% |
+| Linear probe | 42.9% ± 0.6 | 46.2% ± 0.9 | 46.7% ± 0.3 |
+| LoRA | 50.3% ± 0.4 | 50.8% ± 1.2 | 50.2% ± 1.9 |
+| Full fine-tuning | 51.2% ± 1.3 | **52.2% ± 1.3** | **52.2% ± 1.0** |
+
+![SST-5 test accuracy for three models and five methods, with the spread over seeds](FineWebEdu/runs/full_v1/sst5/accuracy.png)
+
+- **Training is what makes them classifiers.** Zero-shot, our models stay near the majority-class baseline (23.1%): they predict "positive" for most sentences. Full fine-tuning reaches 52.2%, a point below the 53.2% published for BERT-base ([Munikar et al., 2019](https://arxiv.org/abs/1910.03474)), a bidirectional model of similar size in a different setup.
+- **LoRA comes within 1–2 points of full fine-tuning** while training 249,605 parameters, 0.2% of the classifier's.
+- **More pretraining shows in the frozen features.** The final model's linear probe scores 3.3 points above Stage 1's. After LoRA or full fine-tuning, the gap (0.5 and 1.0 points) is within the seeds' spread.
+- **GPT-2 ties our final model once trained, but leads clearly at zero-shot** (33.3% against 27.1%; 36.3% against 26.7% calibrated), although our final model scores higher on HellaSwag. That fits the guess, written before the run, that WebText holds more review-style writing than the education-filtered FineWeb-Edu; this run doesn't test the cause directly.
+- **Errors are mostly one label off** (83–85% of full fine-tuning's errors). Neutral is the hardest class (26–38% recall with full fine-tuning), and "very positive" is often labelled "positive" (45–53%).
+- **Released:** the classifier chosen on dev is LoRA on the final model (mean dev 50.0%, against 49.7% for full fine-tuning); its seed 2 scores **51.6%** on test. It is published in [`fineweb-edu-124m-sst5-v1`](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1).
+
+![Test confusion matrices for each model and method, rows normalized](FineWebEdu/runs/full_v1/sst5/confusion.png)
+
+The first run's linear probe, trained on raw hidden states, didn't converge; it was rerun with standardized features, and the rerun reproduced every other number exactly. The [learning log](../docs/Learning-Progress.md) has both runs. [`summary.csv`](FineWebEdu/runs/full_v1/sst5/summary.csv) has the table above, [`results.json`](FineWebEdu/runs/full_v1/sst5/results.json) every run with its dev accuracy per epoch, [`timing.json`](FineWebEdu/runs/full_v1/sst5/timing.json) the precision measurement, and [`classifier.json`](FineWebEdu/runs/full_v1/sst5/classifier.json) the released classifier's model card.
+
+#### Use or repeat it
+
+- **The released classifier**, [`fineweb-edu-124m-sst5-v1`](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1), holds the LoRA adapters and head (0.5 MiB), which load on top of the final model's release. `python scripts/verify_release.py --sst5` downloads both, checks the checksums and recomputes the test accuracy on a CPU.
+- **Classify your own sentences:** open the [clean notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb), choose `MODE = 'quick'` and **Run all**, then set `CLASSIFIER_FROM = 'github'` in Section 12 and run that cell again to use the published classifier.
+- **Repeat the experiment:** open the same [clean notebook](FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb) on a **T4**, choose `MODE = 'quick'` (the final model, 1 seed, the full run's learning rates, one session) or `'full'` (all three models and the grids; keep `KEEP_RESULTS_ON_DRIVE = True` so a disconnect loses at most one run), and **Run all**. Results go to `runs/full_v1/sst5/` on your Drive.

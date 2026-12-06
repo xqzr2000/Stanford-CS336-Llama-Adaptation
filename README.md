@@ -27,7 +27,7 @@ This is a learning and engineering portfolio, not an official reproduction of ei
 | Track | Model and data | Verified result or target | Status |
 | --- | --- | --- | --- |
 | **1. Learn the fundamentals** | 22.7M-parameter Transformer · TinyStories · Colab T4 | **327.68M training tokens; 1.4099 full-split validation loss** (perplexity 4.10) | **Completed** · [results](CS336_Colab/README.md#tinystories) · [model release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/tinystories-v1) |
-| **2. Practice at GPT-2 Small scale** | 124.7M-parameter Llama-style model · FineWeb-Edu · Colab L4 | **10.0B training tokens; 2.984 full-split validation loss** (perplexity 19.8); **31.19% HellaSwag**, against 29.65% for OpenAI's GPT-2 124M | **Completed** · [results](CS336_Colab/README.md#fineweb-edu) · model releases: [final](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1), [Stage 1](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) |
+| **2. Practice at GPT-2 Small scale** | 124.7M-parameter Llama-style model · FineWeb-Edu · Colab L4 | **10.0B training tokens; 2.984 full-split validation loss** (perplexity 19.8); **31.19% HellaSwag**, against 29.65% for OpenAI's GPT-2 124M; **52.2% SST-5 accuracy** after fine-tuning, the same as GPT-2 124M | **Completed** · [results](CS336_Colab/README.md#fineweb-edu) · releases: [final model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1), [Stage 1 model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1), [SST-5 classifier](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1) |
 | **3. Apply the lessons at a larger scale** | Modern ~1–1.4B-parameter model · multi-GPU training on Modal | **Target:** DCLM CORE ≥ **0.256525**, the published GPT-2 XL reference score | **Planned, not trained** · [project plan](docs/Plan.md) |
 
 *Validation losses across Tracks 1 and 2 are not directly comparable: the datasets and tokenizers differ. The Track 3 score is a benchmark target, not an achieved result.*
@@ -42,7 +42,7 @@ cd Stanford-CS336-Llama-Adaptation
 uv run --extra cpu python scripts/verify_release.py    # or: pip install torch numpy tokenizers && python scripts/verify_release.py
 ```
 
-[`scripts/verify_release.py`](scripts/verify_release.py) downloads the release (about 270 MB), checks every file against `SHA256SUMS.txt`, loads the weights with `weights_only=True` into the model class used in training, and recomputes the validation loss on the training run's 512 fixed windows. It gives **2.9934**, against **2.9936** logged during training (about 10 minutes on two CPU cores). `--stage1` checks the [Stage 1 model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) the same way: **3.1358**, against 3.1359.
+[`scripts/verify_release.py`](scripts/verify_release.py) downloads the release (about 270 MB), checks every file against `SHA256SUMS.txt`, loads the weights with `weights_only=True` into the model class used in training, and recomputes the validation loss on the training run's 512 fixed windows. It gives **2.9934**, against **2.9936** logged during training (about 10 minutes on two CPU cores). `--stage1` checks the [Stage 1 model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) the same way: **3.1358**, against 3.1359. `--sst5` checks the [SST-5 classifier](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1): it downloads the classifier and the final model it builds on, and recomputes the accuracy on the 2,210 SST-5 test sentences in fp32, against the **51.6%** measured in fp16 on a T4.
 
 To generate text with both released models and OpenAI's GPT-2 124M side by side, [open the inference comparison notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb), set `SOURCE = 'github'` and run all. On Colab's T4, the GPU its free tier offers, the tests take about 26 minutes.
 
@@ -107,9 +107,27 @@ To see what the extra tokens changed beyond the loss, an [inference notebook](CS
 
 The [full comparison](CS336_Colab/README.md#checkpoint-comparison) has all six checkpoints, the plots and the caveats.
 
+### SST-5 fine-tuning
+
+The last experiment teaches the models a task they never saw: label a movie-review sentence on [SST-5](https://huggingface.co/datasets/SetFit/sst5)'s five-point sentiment scale. The Stage 1 and final models and GPT-2 124M each went through zero-shot prompting, a linear probe on the frozen hidden states, LoRA and full fine-tuning, with the learning rate chosen on the dev split for each model and 3 seeds. Test accuracy, mean ± sd over seeds (majority-class baseline 23.1%):
+
+| Method | Stage 1 (3B tokens) | Final (10B tokens) | GPT-2 124M |
+| --- | ---: | ---: | ---: |
+| Zero-shot | 24.6% | 27.1% | 33.3% |
+| Zero-shot, calibrated | 29.2% | 26.7% | 36.3% |
+| Linear probe | 42.9% ± 0.6 | 46.2% ± 0.9 | 46.7% ± 0.3 |
+| LoRA | 50.3% ± 0.4 | 50.8% ± 1.2 | 50.2% ± 1.9 |
+| Full fine-tuning | 51.2% ± 1.3 | **52.2% ± 1.3** | **52.2% ± 1.0** |
+
+- **Full fine-tuning reaches 52.2%,** a point below the 53.2% published for BERT-base, a bidirectional model of similar size, in a different setup. **LoRA comes within 1–2 points** while training 0.2% of the parameters.
+- **More pretraining shows in the frozen features** (the final model's probe is 3.3 points above Stage 1's), but after fine-tuning the difference is within the seeds' spread.
+- **GPT-2 124M ties the final model once trained, but leads at zero-shot** (33.3% against 27.1%), although the final model scores higher on HellaSwag.
+
+The [SST-5 section of the Colab guide](CS336_Colab/README.md#sst-5-fine-tuning) has the plots, the error analysis and the caveats. The classifier chosen on dev, LoRA on the final model (51.6% test accuracy), is [released](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1).
+
 **What I learned:** adapt a model architecture instead of only scaling the parameter count; tokenize and validate billions of tokens consistently; use bf16-capable hardware to avoid FP16's range limits at high learning rates; select training settings with measured throughput and validation loss; and design a training schedule that supports branching, comparison, and recovery.
 
-**Explore:** [learning-rate sweep notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_LR_Sweep.ipynb) · [Stage 1 trained notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_1.ipynb) · [Stage 2 trained notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_2.ipynb) · [sweep metrics](CS336_Colab/FineWebEdu/runs/lr_sweep_v1/sweep_summary.json) · [Stage 1 run metrics](CS336_Colab/FineWebEdu/runs/full_v1/stage1_2.5B/branch_metrics.json) · [Stage 2 run metrics](CS336_Colab/FineWebEdu/runs/full_v1/stage2_10B/main_metrics.json) · [inference comparison notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb) · [comparison results](CS336_Colab/FineWebEdu/runs/full_v1/inference/summary.csv) · model releases: [final](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1), [Stage 1](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) · [full Colab guide](CS336_Colab/README.md#fineweb-edu)
+**Explore:** [learning-rate sweep notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_LR_Sweep.ipynb) · [Stage 1 trained notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_1.ipynb) · [Stage 2 trained notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_2.ipynb) · [sweep metrics](CS336_Colab/FineWebEdu/runs/lr_sweep_v1/sweep_summary.json) · [Stage 1 run metrics](CS336_Colab/FineWebEdu/runs/full_v1/stage1_2.5B/branch_metrics.json) · [Stage 2 run metrics](CS336_Colab/FineWebEdu/runs/full_v1/stage2_10B/main_metrics.json) · [inference comparison notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb) · [comparison results](CS336_Colab/FineWebEdu/runs/full_v1/inference/summary.csv) · [SST-5 notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb) and [its full run](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuned.ipynb) · [SST-5 results](CS336_Colab/FineWebEdu/runs/full_v1/sst5/summary.csv) · releases: [final](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1), [Stage 1](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1), [SST-5 classifier](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1) · [full Colab guide](CS336_Colab/README.md#fineweb-edu)
 
 ## 3. Why GPT-2 XL is my next milestone
 
@@ -164,7 +182,7 @@ The work will be divided into spending-gated stages: prepare data, implement and
 Across the completed experiments, the main skills I wanted to practice—and document with evidence—are:
 
 - **Model implementation:** decoder-only Transformers, BPE tokenization, causal attention, RoPE, RMSNorm, SwiGLU, and grouped-query attention.
-- **Experimental design:** controlled learning-rate sweeps, held-out validation, saved metrics, model sampling, and comparisons across training budgets, including a HellaSwag evaluation checked against an outside model (OpenAI's GPT-2 124M).
+- **Experimental design:** controlled learning-rate sweeps, held-out validation, saved metrics, model sampling, and comparisons across training budgets, including a HellaSwag evaluation checked against an outside model (OpenAI's GPT-2 124M), and a fine-tuning comparison (zero-shot, linear probe, LoRA, full fine-tuning) with settings chosen on a dev split, 3 seeds, and test results read only for the chosen settings.
 - **Training systems:** mixed precision, gradient accumulation, GPU memory and throughput probes, reusable token caches, and resumable checkpoints.
 - **Reproducibility:** recorded model configurations, tokenizer hashes, dataset manifests, training curves, saved notebook outputs, and checksummed model releases with a script that reproduces their validation losses.
 - **Resource decisions:** using Colab T4/L4 where possible, measuring rather than assuming GPU speed, and planning future cloud spending around explicit stop/go checks.
@@ -183,7 +201,7 @@ Stanford-CS336-Llama-Adaptation/
 │   └── FineWebEdu/                      # 124.7M model: LR sweep, Stage 1 and 2, inference comparison, SST-5, run metrics
 ├── docs/
 │   ├── Plan.md                          # Future GPT-2 XL-level training plan and budget
-│   ├── SST5-Plan.md                     # Planned SST-5 fine-tuning of the 124.7M models
+│   ├── SST5-Plan.md                     # SST-5 fine-tuning plan: methods, settings, hypotheses
 │   ├── Runbook.md                       # Checks for paid training runs
 │   ├── Learning-Progress.md             # Chronological experiments and troubleshooting
 │   └── cloud-walker-Modal.md            # Modal infrastructure and spending lessons
@@ -197,12 +215,14 @@ Stanford-CS336-Llama-Adaptation/
 
 **Try a completed model:** open the [TinyStories trained notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/TinyStories/CS336_TinyStories_Trained.ipynb), set `MODE = "generate"` and `GENERATE_FROM = "github"`, then run the notebook. The released model can generate short stories on a CPU runtime without retraining.
 
-For the FineWeb-Edu models, [open the inference comparison notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb), set `SOURCE = 'github'` and run all on a T4 or an L4: it downloads the [final](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1) and [Stage 1](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) releases and compares them with GPT-2 124M. To check a release's validation loss on a CPU, run [`scripts/verify_release.py`](scripts/verify_release.py) (see [Check it yourself](#check-it-yourself)). The [Colab guide](CS336_Colab/README.md#fineweb-edu) explains how to repeat the training run.
+For the FineWeb-Edu models, [open the inference comparison notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb), set `SOURCE = 'github'` and run all on a T4 or an L4: it downloads the [final](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1) and [Stage 1](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) releases and compares them with GPT-2 124M. To check a release's validation loss on a CPU, run [`scripts/verify_release.py`](scripts/verify_release.py) (see [Check it yourself](#check-it-yourself)). To classify your own sentences with the SST-5 classifier, open the [SST-5 notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb) and follow the [Colab guide](CS336_Colab/README.md#use-or-repeat-it). The [Colab guide](CS336_Colab/README.md#fineweb-edu) explains how to repeat the training run.
 
 ## 6. Next steps
 
-1. **Fine-tune the 124.7M models on SST-5 sentiment classification** on a Colab T4: the Stage 1 and final models, with OpenAI's GPT-2 124M as the outside reference, each by zero-shot prompting, a linear probe, LoRA and full fine-tuning, with 3 seeds. The [notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb) is built and was checked on a CPU, but hasn't run on a GPU yet, so there are **no results** ([plan](docs/SST5-Plan.md)). It is the last piece of Tracks 1 and 2; the repository then pauses until Track 3. Small-scale SFT and DPO on the 124.7M model are no longer planned: post-training moves to Track 3.
-2. **Build the Modal multi-GPU pipeline** behind small, testable milestones; measure actual throughput and cost before committing to a ~1–1.4B training run.
+Tracks 1 and 2 are complete, with SST-5 fine-tuning as their last experiment. **The repository pauses here until Track 3.** Small-scale SFT and DPO on the 124.7M model were dropped: post-training belongs to Track 3, where the model is large enough for its answers to mean something.
+
+1. **Build the Modal multi-GPU pipeline** behind small, testable milestones; measure actual throughput and cost before committing to a ~1–1.4B training run.
+2. **Post-train the Track 3 model:** supervised fine-tuning into a small chat model, and DPO or RL only if the results and budget justify it, after a short dry run of that code on a tiny model.
 3. **Evaluate honestly** against GPT-2 XL's CORE reference, report additional model behavior and limitations, and publish both successes and unsuccessful attempts.
 
 The broader goal is to understand **how a language model is built, trained, evaluated, and operated**, not just to produce a larger checkpoint. This README records the milestones; the notebooks, metrics, and [learning log](docs/Learning-Progress.md) show the work behind them.

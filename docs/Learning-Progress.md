@@ -218,7 +218,7 @@ We committed the [metrics](../CS336_Colab/TinyStories/runs/metrics.json) and [le
 
 **Goal and setup.** Rerun the [SST-5 notebook](../CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb) on a Colab T4 with the standardized linear probe, then record the results. The [run notebook](../CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuned.ipynb) keeps every output; the result files are in [`runs/full_v1/sst5/`](../CS336_Colab/FineWebEdu/runs/full_v1/sst5/).
 
-**The run.** 52 training runs and 87 minutes of training in fp16 (2.41× as fast as fp32; dev accuracy after one epoch within 0.4 points). This run retrained every method from scratch rather than reading the first run's cache, and it reproduced the first run's numbers exactly for every method that hadn't changed: the same dev accuracies, chosen rates and test accuracies. The probe now converges: its training loss falls smoothly and the best epochs sit mid-run (32–96 of 100).
+**The run.** 52 training runs and 87 minutes of training in fp16 (2.41× as fast as fp32; dev accuracy after one epoch within 0.4 points). The results folder on Drive was deleted first, so this run retrained every method from scratch, and it reproduced the first run's numbers exactly for every method that hadn't changed: the same dev accuracies, chosen rates and test accuracies. The probe now converges: its training loss falls smoothly and the best epochs sit mid-run (32–96 of 100).
 
 | SST-5 test accuracy | Stage 1 (3B tokens) | Final (10B tokens) | GPT-2 124M |
 | --- | ---: | ---: | ---: |

@@ -2,7 +2,7 @@
 
 Take the pretrained 124.7M model, which only knows how to **predict the next token**, and teach it to **read a movie-review sentence and label its sentiment on a five-point scale**. Then measure how well it does on sentences it has never seen. That tells us how much useful knowledge pretraining put into the model.
 
-**Status:** the notebook is built and was checked end to end on a CPU (December 4, 2026); it has not run on a GPU or on the real SST-5 files yet, so there are no results. The work runs in one new notebook, `CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb` in [`CS336_Colab/FineWebEdu/`](../CS336_Colab/FineWebEdu/), designed for a Colab T4 ([layout](#layout)). SST-5 is the last piece of Tracks 1 and 2; after it, the repository pauses until [Track 3](Plan.md).
+**Status:** the first full run on a Colab T4 finished on December 6, 2026. Its linear probe didn't converge, so the probe was changed (below) and is being rerun; the other methods' runs are cached and reused. Results go into the repository after the rerun. The work runs in one new notebook, `CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb` in [`CS336_Colab/FineWebEdu/`](../CS336_Colab/FineWebEdu/), designed for a Colab T4 ([layout](#layout)). SST-5 is the last piece of Tracks 1 and 2; after it, the repository pauses until [Track 3](Plan.md).
 
 ## Why do this
 
@@ -56,7 +56,7 @@ All four run on all three models.
 
 **Zero-shot.** A prompt such as `Review: … / Sentiment (terrible, bad, okay, good, great):`, then compare the model's probability of each answer word, as in the HellaSwag scoring. These are base models that were never trained to follow instructions, so expect results near the majority-class baseline. The prompt wording is chosen on dev. A calibrated score is reported too: a small model often prefers some answer words whatever the review says, so each answer word's probability is divided by its probability after an empty review ("N/A"), as in [Zhao et al., 2021](https://arxiv.org/abs/2102.09690).
 
-**Linear probe.** The model is frozen, so each sentence's hidden state is computed once per model and saved. Training the head on the saved vectors takes seconds.
+**Linear probe.** The model is frozen, so each sentence's hidden state is computed once per model and saved. Each of the 768 features is standardized (mean 0, standard deviation 1, with the training split's statistics) before the head, and the head trains for up to 100 epochs, which take seconds on the saved vectors. The export folds the scaling into the head's weights. (The first run used raw features and 20 epochs, and didn't converge; see the [learning log](Learning-Progress.md).)
 
 **LoRA** ([Hu et al., 2021](https://arxiv.org/abs/2106.09685)). Instead of changing a weight matrix W, learn a small correction B·A added to it, with A and B of rank 8. Our own small module, applied to the attention's query and value projections. Hugging Face's GPT-2 stores those weights in a `Conv1D` layer, transposed compared with `nn.Linear`, so the module handles that case.
 
@@ -85,7 +85,7 @@ The comparison is between models, so no model should lose because a learning rat
 
 | Method | Learning rates | Max epochs |
 | --- | --- | ---: |
-| Linear probe | 1e-3, 3e-3, 1e-2 | 20 (on saved hidden states) |
+| Linear probe | 3e-4, 1e-3, 3e-3 | 100 (on saved, standardized hidden states) |
 | LoRA (rank 8, alpha 16) | 1e-4, 3e-4, 1e-3 | 5 |
 | Full fine-tuning | 1e-5, 3e-5, 1e-4 | 4 |
 

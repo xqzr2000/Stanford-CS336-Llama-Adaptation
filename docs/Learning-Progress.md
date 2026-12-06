@@ -200,6 +200,20 @@ We committed the [metrics](../CS336_Colab/TinyStories/runs/metrics.json) and [le
 
 **Next.** Run the notebook on a Colab T4 in `'full'` mode, then fill in the results and the discussion.
 
+## December 6, 2026 · First SST-5 run on a T4, and a probe that didn't converge
+
+**Goal and setup.** The first full run of the [SST-5 notebook](../CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb) on a Colab T4: three models, four methods, the learning-rate grids and 3 seeds. The notebook ran unchanged from the repository, without errors.
+
+**What worked.** The padding and LoRA checks passed on the real models. fp16 with `GradScaler` ran 2.35× as fast as fp32 (29 s vs 68 s per full fine-tuning epoch of the final model, 3.2 vs 3.6 GiB peak memory), and dev accuracy after that epoch differed by 0.4 points, so every run used fp16. Training took about 81 minutes in all. Every LoRA and full fine-tuning rate was chosen from inside its grid after the extensions, and the exported classifier reproduced its training run's test predictions exactly.
+
+**The problem: the linear probe didn't converge.** The probe trained on the raw hidden states. For the final model and GPT-2, the rate grid had to extend to 1e-1 and the best epoch was the last or nearly the last of 20 (17–20; all three GPT-2 seeds: 20), and at the high rates the training loss rose early, to 2.77 at epoch 4 for GPT-2 at 3e-2: above ln 5 ≈ 1.61, the loss of predicting all five labels equally. Dev accuracy rose only as the learning rate decayed. The hidden states' 768 dimensions differ widely in scale, so no single learning rate suits them all. This run's probe test accuracies (43.0%, 44.4% and 44.1% for Stage 1, final and GPT-2) therefore understate what the frozen hidden states hold.
+
+**Change.** The probe now standardizes each feature with the training split's mean and standard deviation, trains for up to 100 epochs, and uses the grid 3e-4, 1e-3, 3e-3. The export folds the scaling into the head. A probe-only setting in the run records invalidates the old probe runs and nothing else, so a rerun on the T4 retrains only the probe and reads every other run from the cache.
+
+**Why changing it now is still fair.** The change is based on the training loss and the position of the best epoch, which are training diagnostics, not on test accuracy. The test results of the other methods were seen, but they don't change: their runs are reused as they are. The first run's probe numbers are recorded here so the change stays visible.
+
+**Next.** Rerun on the T4, then commit the results files from Drive, the run notebook with its outputs, and the write-up.
+
 ## Entry template
 
 Append a dated entry above this template.

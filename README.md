@@ -1,17 +1,17 @@
 # Stanford CS336 Llama Adaptation
 
-**Learning to train language models from scratch: starting with small Colab experiments, then applying those lessons to a GPT-2 XL-level milestone.**
+**Learning to train language models from scratch, in two completed tracks on Colab: a 22.7M-parameter Transformer on TinyStories, then a 124.7M-parameter Llama-style model on 10B FineWeb-Edu tokens, evaluated on HellaSwag and fine-tuned on SST-5. A third, GPT-2 XL-level track is planned in full and paused.**
 
 This repository documents my hands-on study of [Stanford CS336: Language Modeling from Scratch](https://cs336.stanford.edu/) and [CMU 11-711: Advanced NLP](https://cmu-l3.github.io/anlp-fall2025/). Rather than only reading about tokenizers, Transformers, and optimization, I wanted to implement the pieces, train real models, examine their outputs, and learn what breaks when an experiment grows.
 
-The work progresses through three tracks:
+The work is organized in three tracks:
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 1000}}}%%
 flowchart TD
     A["<b>Learn</b> — 22.7M parameters on TinyStories"]
     B["<b>Practice</b> — 124.7M parameters on FineWeb-Edu"]
-    C["<b>Challenge · Planned</b> — ~1–1.4B parameters targeting GPT-2 XL's benchmark performance"]
+    C["<b>Challenge · Paused</b> — ~1–1.4B parameters targeting GPT-2 XL's benchmark performance"]
 
     A --> B --> C
 
@@ -28,7 +28,7 @@ This is a learning and engineering portfolio, not an official reproduction of ei
 | --- | --- | --- | --- |
 | **1. Learn the fundamentals** | 22.7M-parameter Transformer · TinyStories · Colab T4 | **327.68M training tokens; 1.4099 full-split validation loss** (perplexity 4.10) | **Completed** · [results](CS336_Colab/README.md#tinystories) · [model release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/tinystories-v1) |
 | **2. Practice at GPT-2 Small scale** | 124.7M-parameter Llama-style model · FineWeb-Edu · Colab L4 | **10.0B training tokens; 2.984 full-split validation loss** (perplexity 19.8); **31.19% HellaSwag**, against 29.65% for OpenAI's GPT-2 124M; **52.2% SST-5 accuracy** after fine-tuning, the same as GPT-2 124M | **Completed** · [results](CS336_Colab/README.md#fineweb-edu) · releases: [final model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1), [Stage 1 model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1), [SST-5 classifier](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1) |
-| **3. Apply the lessons at a larger scale** | Modern ~1–1.4B-parameter model · multi-GPU training on Modal | **Target:** DCLM CORE ≥ **0.256525**, the published GPT-2 XL reference score | **Planned, not trained** · [project plan](docs/Plan.md) |
+| **3. Apply the lessons at a larger scale** | Modern ~1–1.4B-parameter model · multi-GPU training on Modal | **Target:** DCLM CORE ≥ **0.256525**, the published GPT-2 XL reference score | **Paused before its first paid run** · [why](#3-track-3-a-gpt-2-xl-level-model-paused) · [plan](docs/Plan.md) |
 
 *Validation losses across Tracks 1 and 2 are not directly comparable: the datasets and tokenizers differ. The Track 3 score is a benchmark target, not an achieved result.*
 
@@ -42,7 +42,7 @@ cd Stanford-CS336-Llama-Adaptation
 uv run --extra cpu python scripts/verify_release.py    # or: pip install torch numpy tokenizers && python scripts/verify_release.py
 ```
 
-[`scripts/verify_release.py`](scripts/verify_release.py) downloads the release (about 270 MB), checks every file against `SHA256SUMS.txt`, loads the weights with `weights_only=True` into the model class used in training, and recomputes the validation loss on the training run's 512 fixed windows. It gives **2.9934**, against **2.9936** logged during training (about 10 minutes on two CPU cores). `--stage1` checks the [Stage 1 model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) the same way: **3.1358**, against 3.1359. `--sst5` checks the [SST-5 classifier](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1): it downloads the classifier and the final model it builds on, and recomputes the accuracy on the 2,210 SST-5 test sentences in fp32, against the **51.6%** measured in fp16 on a T4.
+[`scripts/verify_release.py`](scripts/verify_release.py) downloads the release (about 270 MB), checks every file against `SHA256SUMS.txt`, loads the weights with `weights_only=True` into the model class used in training, and recomputes the validation loss on the training run's 512 fixed windows. It gives **2.9934**, against **2.9936** logged during training (about 10 minutes on two CPU cores). `--stage1` checks the [Stage 1 model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) the same way: **3.1358**, against 3.1359. `--sst5` checks the [SST-5 classifier](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1): it downloads the classifier and the final model it builds on, and recomputes the accuracy on the 2,210 SST-5 test sentences in fp32, against the **51.6%** measured in fp16 on a T4. It gives **51.58%**, the same accuracy to the sentence (118 s on a CPU).
 
 To generate text with both released models and OpenAI's GPT-2 124M side by side, [open the inference comparison notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb), set `SOURCE = 'github'` and run all. On Colab's T4, the GPU its free tier offers, the tests take about 26 minutes.
 
@@ -129,53 +129,15 @@ The [SST-5 section of the Colab guide](CS336_Colab/README.md#sst-5-fine-tuning) 
 
 **Explore:** [learning-rate sweep notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_LR_Sweep.ipynb) · [Stage 1 trained notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_1.ipynb) · [Stage 2 trained notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_2.ipynb) · [sweep metrics](CS336_Colab/FineWebEdu/runs/lr_sweep_v1/sweep_summary.json) · [Stage 1 run metrics](CS336_Colab/FineWebEdu/runs/full_v1/stage1_2.5B/branch_metrics.json) · [Stage 2 run metrics](CS336_Colab/FineWebEdu/runs/full_v1/stage2_10B/main_metrics.json) · [inference comparison notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb) · [comparison results](CS336_Colab/FineWebEdu/runs/full_v1/inference/summary.csv) · [SST-5 notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb) and [its full run](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuned.ipynb) · [SST-5 results](CS336_Colab/FineWebEdu/runs/full_v1/sst5/summary.csv) · releases: [final](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1), [Stage 1](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1), [SST-5 classifier](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1) · [full Colab guide](CS336_Colab/README.md#fineweb-edu)
 
-## 3. Why GPT-2 XL is my next milestone
+## 3. Track 3: a GPT-2 XL-level model (paused)
 
-[GPT-2 XL](https://openai.com/index/gpt-2-1-5b-release/), the roughly **1.5-billion-parameter** model OpenAI released in **November 2019**, feels like a meaningful milestone to aim for. Its [paper](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) showed that a model trained only to **predict the next token** of web text starts doing tasks it was never trained for: answering questions, translating, summarizing. If you add "TL;DR:" after a news article, the model will continue with a summary, because that pattern appears all over the web. The results were rough, but they improved steadily as the models grew, and the 1.5B model was the largest and best of the family. It was an early glimpse of what researchers would call [emergent abilities](https://arxiv.org/abs/2206.07682) in 2022, and the seed from which GPT-3 and today's assistants grew.
+Track 3 was the next step up: write a modern multi-GPU trainer, train a ~1–1.4B-parameter model on one Modal 8×H100 node until it matches GPT-2 XL's DCLM CORE score (**0.256525**, the reference in nanochat's [GPT-2 speedrun](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md)), then fine-tune it into a small chat model. The plan is complete and costed at **USD 180–290**, in phases that each have a spending cap and a gate. **No Track 3 code exists, and no paid run has started.**
 
-That November date was the end of a staged rollout. OpenAI released GPT-2 over the course of 2019, citing concerns about potential misuse: the smallest model (124M parameters) came out with the paper in February, the 355M model followed in May, and the 774M model in August. The full 1.5B model arrived last, when OpenAI reported it had seen "no strong evidence of misuse so far." It's worth being precise about what that history shows: the misuse concern wasn't about the 1.5B model alone. Every model above 124M was initially withheld, and each was released only after OpenAI had watched the previous one for abuse. The 1.5B model simply sat at the top of that ladder, and was held back the longest (nine months), as the largest and most capable model in the family.
+**Why it's paused (December 2026): money and time.** GPT-2 XL's score was a learning milestone, not a model I needed. At this budget the result would be a ~1.4B model far weaker than open models of its size: SmolLM2-1.7B, for example, was trained on about a thousand times more tokens than this plan's 8–15B. I can't justify that cost for what the run would teach me right now. The budget goes instead to [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR), a document-OCR vision-language model built on the pretrained SmolLM2-1.7B, which needs both that money and a strong pretrained backbone.
 
-That ladder is exactly why I'm taking my shot at the GPT-2 family. These are the models OpenAI considered capable enough to meter out one rung at a time, and they're the last generation where the flagship is small enough for one person to train: OpenAI's next flagship, GPT-3, had 175 billion parameters. Having already trained a 124M-parameter Llama-style model on a single L4, I'm planning a GPT-2 XL-level run (roughly 1–1.4B parameters) on 8 H100 GPUs. My interest is practical: **how much of that 1.5B-level performance can one person reproduce today with modern training techniques and a tightly controlled compute budget?**
+Track 3 is paused, not dropped. What it would teach, writing multi-GPU training, the Muon optimizer and CORE evaluation, isn't covered by the completed tracks or by SmolOCR, and the plan is ready if the budget allows it later.
 
-Training at this scale is still *dangerous to my wallet*. After already paying for H100 time in another course project, I know how quickly a training experiment can become an expensive lesson. But with today's open tools, GPU rentals, and more efficient recipes, a **GPT-2 XL–level target** is at least something I can plan toward, test in stages, and potentially reach on my own.
-
-The key distinction is that **model size is not model capability**. Parameter count describes how many learned weights a model has, but results also depend on the **number of tokens used in training**, the data's quality and diversity, architecture, optimization, and evaluation. A ~1.5B model trained on about 10B tokens should not be assumed to behave like a similarly sized model trained on trillions. For context, [Meta reports up to 9T pretraining tokens for Llama 3.2 1B](https://huggingface.co/meta-llama/Llama-3.2-1B)—far beyond this project's planned token budget. Research on [compute-optimal language model training](https://arxiv.org/abs/2203.15556) also shows why the balance between model size and training data matters.
-
-Today's capable 1–2B models are about GPT-2 XL's size, but trained on roughly a thousand times more tokens than a GPT-2-level run:
-
-| Model | Year | Parameters | Training tokens | Tokens per parameter | Training cost |
-| --- | --- | ---: | ---: | ---: | ---: |
-| GPT-2 XL (OpenAI) | 2019 | 1.5B | not published | — | ~USD 43,000 ([estimate](https://github.com/karpathy/nanochat)) |
-| GPT-2 XL reproduction, [llm.c](https://github.com/karpathy/llm.c/discussions/677) | 2024 | 1.6B | 32B | ~20 | USD 672 |
-| [nanochat](https://github.com/karpathy/nanochat), GPT-2 XL-level | 2026 | ~1–1.4B | ~7–15B | ~8–10.5 | ~USD 48 (2 h on 8×H100 at USD 3/GPU-hour) |
-| **This project, Track 3 (planned)** | 2026–27 | ~1–1.4B | ~8–15B | ~8–10.5 | **USD 180–290** (all phases, on Modal) |
-| Llama 3.2 1B (Meta) | 2024 | 1.2B | 9T | ~7,300 | — |
-| Qwen2.5-1.5B (Alibaba) | 2024 | 1.5B | 18T | ~12,000 | — |
-| SmolLM2-1.7B (Hugging Face) | 2025 | 1.7B | 11T | ~6,500 | ~USD 250,000 |
-
-Token counts for Qwen2.5 and SmolLM2, and SmolLM2's cost, are from the [SmolLM2 paper](https://arxiv.org/abs/2502.02737); Llama 3.2's is from Meta's model card. The gap to the bottom rows is mostly training data and compute, not the architecture.
-
-So I am **not claiming that reaching ~1–1.4B parameters produces today's small-model abilities**, or that matching one benchmark recreates GPT-2 XL in every respect. The project will report **parameters, training tokens, evaluation results, and actual compute spending** together.
-
-### Track 3: the modern update (planned)
-
-Rather than reproduce GPT-2 XL's 2019 architecture exactly, I plan to write a modern decoder-only trainer, using ideas from [nanochat](https://github.com/karpathy/nanochat) as references and applying what Tracks 1 and 2 taught me.
-
-| Decision | Current plan—not a completed result |
-| --- | --- |
-| **Goal** | Reach **DCLM CORE ≥ 0.256525**, the GPT-2 XL reference score used in nanochat's [GPT-2 speedrun](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md) |
-| **Model** | Approximately **1–1.4B parameters**, using a modern recipe rather than GPT-2's original architecture |
-| **Training data** | FineWeb-Edu, with approximately **8–15B training tokens** as a provisional budget; finalize after pilot measurements |
-| **Implementation** | Write and test the model, tokenizer/data pipeline, optimizer, distributed training, evaluation, and resumable checkpoints |
-| **Compute** | One Modal node with **8×H100 GPUs**, subject to availability and measured throughput |
-| **Budget** | **USD 180–290 estimated across phases**, *not* a guaranteed price; stop or resize the run if the pilot exceeds the cap |
-| **Optional next step** | Supervised fine-tuning into a small chat model; DPO or other post-training only if justified by results and budget. This is the project's only post-training: the 124.7M model gets SST-5 fine-tuning instead |
-
-This benchmark is a **specific evaluation target**, not proof of broad equivalence in language understanding or reasoning. The original GPT-2 checkpoint scored **0.256525** on DCLM CORE in nanochat's evaluation; whether my own model can reach it is an open experiment. **Track 3 code and training results have not been completed yet.**
-
-The work will be divided into spending-gated stages: prepare data, implement and test the distributed trainer, run an inexpensive pilot, rehearse a smaller model, then decide whether the full run is worth the cost. That process is as much a learning objective as the final benchmark score.
-
-**Planning details:** [GPU and budget plan](docs/Plan.md) · [paid-run checklist](docs/Runbook.md) · [Modal infrastructure journal](docs/cloud-walker-Modal.md)
+**The record:** [Track 3 plan](docs/Plan.md), with why GPT-2 XL, how today's small models compare and the cost model · [paid-run checklist](docs/Runbook.md) · [Modal infrastructure journal](docs/cloud-walker-Modal.md) · the [learning log](docs/Learning-Progress.md), which shows how the plan was made and why it was paused.
 
 ## 4. What this repository demonstrates
 
@@ -187,7 +149,7 @@ Across the completed experiments, the main skills I wanted to practice—and doc
 - **Reproducibility:** recorded model configurations, tokenizer hashes, dataset manifests, training curves, saved notebook outputs, and checksummed model releases with a script that reproduces their validation losses.
 - **Resource decisions:** using Colab T4/L4 where possible, measuring rather than assuming GPU speed, and planning future cloud spending around explicit stop/go checks.
 
-Completed measurements belong to the Colab track; the distributed training, Muon optimizer, CORE evaluation, and larger Modal model are **future work**, not skills I claim to have demonstrated in this repository yet.
+Completed measurements belong to the Colab tracks. Distributed training, the Muon optimizer, CORE evaluation and the larger Modal model belong to the **paused Track 3**: they are planned, not skills I claim to have demonstrated in this repository.
 
 ## 5. Repository guide
 
@@ -200,9 +162,9 @@ Stanford-CS336-Llama-Adaptation/
 │   ├── TinyStories/                     # 22.7M model: training, trained demo, run metrics
 │   └── FineWebEdu/                      # 124.7M model: LR sweep, Stage 1 and 2, inference comparison, SST-5, run metrics
 ├── docs/
-│   ├── Plan.md                          # Future GPT-2 XL-level training plan and budget
+│   ├── Plan.md                          # Track 3 plan (paused): why GPT-2 XL, recipe, phases, budget
 │   ├── SST5-Plan.md                     # SST-5 fine-tuning plan: methods, settings, hypotheses
-│   ├── Runbook.md                       # Checks for paid training runs
+│   ├── Runbook.md                       # Checks for Track 3's paid training runs
 │   ├── Learning-Progress.md             # Chronological experiments and troubleshooting
 │   └── cloud-walker-Modal.md            # Modal infrastructure and spending lessons
 ├── scripts/
@@ -217,9 +179,11 @@ Stanford-CS336-Llama-Adaptation/
 
 For the FineWeb-Edu models, [open the inference comparison notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb), set `SOURCE = 'github'` and run all on a T4 or an L4: it downloads the [final](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1) and [Stage 1](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) releases and compares them with GPT-2 124M. To check a release's validation loss on a CPU, run [`scripts/verify_release.py`](scripts/verify_release.py) (see [Check it yourself](#check-it-yourself)). To classify your own sentences with the SST-5 classifier, open the [SST-5 notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb) and follow the [Colab guide](CS336_Colab/README.md#use-or-repeat-it). The [Colab guide](CS336_Colab/README.md#fineweb-edu) explains how to repeat the training run.
 
-## 6. Next steps
+## 6. Status and what's next
 
-Tracks 1 and 2 are complete, with SST-5 fine-tuning as their last experiment. **The repository pauses here until Track 3.** Small-scale SFT and DPO on the 124.7M model were dropped: post-training belongs to Track 3, where the model is large enough for its answers to mean something.
+**This repository is complete at its current scope.** Tracks 1 and 2 are done, with SST-5 fine-tuning as their last experiment, and the three FineWeb-Edu releases (the final model, the Stage 1 model and the SST-5 classifier) each have a CPU check that reproduces their headline number. Small-scale SFT and DPO on the 124.7M model were dropped: post-training belongs with a model large enough for its answers to mean something.
+
+Track 3 is paused ([why](#3-track-3-a-gpt-2-xl-level-model-paused)). If it resumes, it starts here:
 
 1. **Build the Modal multi-GPU pipeline** behind small, testable milestones; measure actual throughput and cost before committing to a ~1–1.4B training run.
 2. **Post-train the Track 3 model:** supervised fine-tuning into a small chat model, and DPO or RL only if the results and budget justify it, after a short dry run of that code on a tiny model.
@@ -233,7 +197,7 @@ The broader goal is to understand **how a language model is built, trained, eval
 - [CMU 11-711: Build Your Own Llama](https://cmu-l3.github.io/anlp-fall2025/assignments/assignment1) — Llama-style architecture and downstream fine-tuning ideas.
 - [OpenAI GPT-2 paper (2019)](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) and [GPT-2 1.5B release](https://openai.com/index/gpt-2-1-5b-release/) — historical model and release context.
 - [Hoffmann et al. (2022), Training Compute-Optimal Large Language Models](https://arxiv.org/abs/2203.15556) — why parameter count and training-token budget must be considered together.
-- [Andrej Karpathy's nanochat](https://github.com/karpathy/nanochat) and [GPT-2 benchmark leaderboard](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md) — modern training and CORE evaluation references for the planned third track.
+- [Andrej Karpathy's nanochat](https://github.com/karpathy/nanochat) and [GPT-2 benchmark leaderboard](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md) — modern training and CORE evaluation references for the paused third track.
 
 This is an independent educational adaptation. The course names and third-party projects are credited as sources of learning and technical reference, not as endorsements of these experiments.
 

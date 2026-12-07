@@ -48,3 +48,7 @@ Append a dated entry above this template.
 - **Measurements** — Throughput, peak memory, GPU time, estimated or billed cost, and running project total.
 - **Issue and recovery** — Symptom, evidence, diagnosis, fix, and the result of the next attempt.
 - **Decision** — What to change for the next session and why.
+
+## December 6, 2026 · Track 3 paused
+
+No Track 3 job ever ran on Modal. Track 3 is paused before Phase 0: its USD 180–290 would buy a ~1.4B model far weaker than open models of its size, and the budget goes to [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR), a document-OCR model on the pretrained SmolLM2-1.7B, which reuses the Modal habits recorded here. The [plan](Plan.md) and the [runbook](Runbook.md) are kept for when Track 3 resumes.

@@ -238,6 +238,23 @@ We committed the [metrics](../CS336_Colab/TinyStories/runs/metrics.json) and [le
 
 **Next.** Tracks 1 and 2 are complete, and the repository pauses here. Track 3 comes next, with post-training on its larger model.
 
+## December 6, 2026 · SST-5 release checked, and Track 3 paused
+
+**The release check.** `scripts/verify_release.py --sst5` downloaded the published [`fineweb-edu-124m-sst5-v1`](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1) release and the final model it builds on, matched all four checksums, loaded both with `weights_only=True`, and recomputed the SST-5 test accuracy in fp32 on a CPU: **51.58%** in 118 s, the same as the model card's 51.58% measured in fp16 on the T4 (a difference of 0 sentences). All three FineWeb-Edu releases now have a CPU check that reproduces their headline number.
+
+**The decision: Track 3 is paused before its first paid run.** Track 3 was planned as a ~1–1.4B model trained to GPT-2 XL's CORE score on one Modal 8×H100 node, at USD 180–290 across gated phases.
+
+| Question | Answer |
+| --- | --- |
+| Why pause? | Money and time. GPT-2 XL's score was a learning milestone, not a model I need. At this budget the result would be a ~1.4B model far weaker than open models of its size (SmolLM2-1.7B saw about a thousand times more tokens), and I can't justify that cost for what the run would teach me now. |
+| Where does the budget go? | To [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR), a document-OCR vision-language model built on the pretrained SmolLM2-1.7B. It needs both the money and a strong pretrained backbone. |
+| What does pausing lose? | Writing multi-GPU training, the Muon optimizer and CORE evaluation. Neither the completed tracks nor SmolOCR teach them. |
+| Is it dropped? | No. The [plan](Plan.md), [runbook](Runbook.md) and [Modal journal](cloud-walker-Modal.md) are kept as written, ready if the budget allows it later. |
+
+**What changed in the repository.** The README now leads with the two completed tracks; Track 3 is a short "paused" section, and the background on GPT-2 XL and today's small models moved into the plan. The plan, runbook and Modal journal say paused.
+
+**Next.** None in this repository: it is complete at this scope.
+
 ## Entry template
 
 Append a dated entry above this template.

@@ -154,7 +154,21 @@ Eleven weeks after the 1.5B release, in January 2020, OpenAI published [Scaling 
 - Larger models are more sample-efficient: they reach the same loss with fewer tokens.
 - Extra compute should go mostly into a larger model (N ∝ C^0.73), and only a little into more data.
 
-The last point was later revised. [Hoffmann et al. (2022)](https://arxiv.org/abs/2203.15556) found that parameters and training tokens should grow at the same rate, about 20 tokens per parameter, and that many large models of the time were undertrained. Today's small models go much further: SmolLM2-1.7B was trained on about 6,500 tokens per parameter ([Plan](docs/Plan.md)).
+The last point was later revised, and the revision is the rule this project actually used.
+
+### The Chinchilla rule: how many tokens for a given size
+
+[Hoffmann et al. (2022)](https://arxiv.org/abs/2203.15556) trained over 400 models to find the best split of a fixed compute budget, C ≈ 6 · N · D, between parameters and tokens. They found that both should grow at about the same rate, N ∝ C^0.5 and D ∝ C^0.5 (0.46–0.54 across their three methods, against Kaplan's N ∝ C^0.73 and D ∝ C^0.27), and that many large models of the time were undertrained. Their compute-optimal estimates work out to about **20 tokens per parameter**; their 70B Chinchilla model, trained on 1.4T tokens, follows it. As a sizing rule, explained with this run's numbers in section 8 of the [Stage 1 notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_1.ipynb):
+
+$$D \approx 20 \cdot N$$
+
+with more than 20 tokens per parameter when overtraining a small model on purpose, trading extra training compute for a better model at the same size. Against that rule:
+
+- **Track 1** trained on 327.68M tokens (40,000 steps × 32 sequences × 256 tokens), about 14 per parameter, short of the ~454M the rule gives for 22.7M parameters.
+- **Track 2** used the rule to place Stage 1: 20 × 124.7M ≈ 2.49B, so the stable learning rate ran for 2.5B tokens before the Stage 1 decay branch (3.0B in all, 24 per parameter). Stage 2 then overtrained on purpose to 10.0B tokens, 80 per parameter.
+- **Track 3's** classic version would follow the rule: about 30B tokens for a GPT-2 XL-sized model, close to llm.c's 32B. The plan instead follows nanochat's modern recipe, which reaches GPT-2 XL's CORE score with ~8–15B tokens, about 8–10.5 per parameter ([Plan](docs/Plan.md)).
+
+So 20 is a starting point, not a law: it is the compute-optimal ratio for Hoffmann et al.'s recipe and data, and it says nothing about the cost of running the model afterwards. That is why today's small models go far past it: SmolLM2-1.7B was trained on about 6,500 tokens per parameter.
 
 ### Climbing the same ladder
 
@@ -171,7 +185,7 @@ My plan followed GPT-2's ladder: start with a model small enough to understand l
 
 **Ability grew with size.** After 41M tokens, the 22.7M model wrote broken sentences ("The red bird flew fast and the green kite.") and drifted between characters. After 328M tokens it wrote grammatical stories with a clear plot, but it still lost track of details. The 124.7M model writes fluent prose about the topics in its educational web data, yet it makes confident errors of fact and logic, and loops under greedy decoding: its logged sample defines a prime number as a number "divisible by more than 10". Each size step changed the kind of mistake, not only how often it happened.
 
-**Within each size, ability grew with tokens.** Eight times more tokens took Track 1's full-split validation loss from 1.6544 to 1.4099. In Track 2, going from 3.0B to 10.0B tokens took it from 3.126 to 2.984, HellaSwag from 28.62% to 31.19% and the factual probes from 67% to 73% ([checkpoint comparison](#checkpoint-comparison)). The learning-rate decay did much of that work, so the token count is not the only variable. Track 2's 80 tokens per parameter is four times the Hoffmann ratio, and the loss was still falling, consistent with why today's small models are trained far longer than compute-optimal.
+**Within each size, ability grew with tokens.** Eight times more tokens took Track 1's full-split validation loss from 1.6544 to 1.4099. In Track 2, going from 3.0B to 10.0B tokens took it from 3.126 to 2.984, HellaSwag from 28.62% to 31.19% and the factual probes from 67% to 73% ([checkpoint comparison](#checkpoint-comparison)). The learning-rate decay did much of that work, so the token count is not the only variable. Track 2's 80 tokens per parameter is four times the Chinchilla ratio, and the loss was still falling: training past compute-optimal kept buying a better 124.7M model, as it does for today's small models.
 
 **Compute grew faster than ability.** From 22.7M to 124.7M parameters, the training compute grew about 170 times, but the training time only 35 times, because the L4 is faster than the T4. The step from 124.7M to ~1.4B is only about 6–17 times more compute again, because the plan uses fewer tokens per parameter, but it no longer fits the hardware I had:
 

@@ -170,7 +170,7 @@ Details are in [`sweep_summary.json`](FineWebEdu/runs/lr_sweep_v1/sweep_summary.
 
 ### Stage 1: 2.5B tokens
 
-The full run uses a warmup–stable–decay schedule. It warms up over 250 steps, holds the learning rate at 2e-3, and at step 4,768 (2.5B tokens, about Chinchilla-optimal for 124M) keeps a permanent copy of the checkpoint. A branch from that checkpoint then decays the learning rate linearly to zero over 954 steps (0.5B tokens). The end of that branch is the **Stage 1 model**. The main run continues from the same checkpoint at 2e-3 for Stage 2.
+The full run uses a warmup–stable–decay schedule. It warms up over 250 steps, holds the learning rate at 2e-3, and at step 4,768 (2.5B tokens, about Chinchilla-optimal for 124M: [why](../README.md#the-chinchilla-rule-how-many-tokens-for-a-given-size)) keeps a permanent copy of the checkpoint. A branch from that checkpoint then decays the learning rate linearly to zero over 954 steps (0.5B tokens). The end of that branch is the **Stage 1 model**. The main run continues from the same checkpoint at 2e-3 for Stage 2.
 
 | Milestone | Tokens | Validation loss (512 windows) | Full split (10.3M tokens) |
 | --- | ---: | ---: | ---: |

@@ -154,7 +154,7 @@ Eleven weeks after the 1.5B release, in January 2020, OpenAI published [Scaling 
 - Larger models are more sample-efficient: they reach the same loss with fewer tokens.
 - Extra compute should go mostly into a larger model (N ∝ C^0.73), and only a little into more data.
 
-The last point was later revised. [Hoffmann et al. (2022)](https://arxiv.org/abs/2203.15556) found that parameters and training tokens should grow at the same rate, about 20 tokens per parameter, and that many large models of the time were undertrained. Today's small models go much further: SmolLM2-1.7B was trained on about 6,500 tokens per parameter ([Plan](docs/Plan.md)).
+The last point was later revised. [Hoffmann et al. (2022)](https://arxiv.org/abs/2203.15556) found that parameters and training tokens should grow at the same rate, and that many large models of the time were undertrained. Their compute-optimal estimates work out to about 20 tokens per parameter (Chinchilla itself: 70B parameters, 1.4T tokens), the Chinchilla rule used to size this run's Stage 1 ([Stage 1 notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_1.ipynb), section 8). Today's small models go much further: SmolLM2-1.7B was trained on about 6,500 tokens per parameter ([Plan](docs/Plan.md)).
 
 ### Climbing the same ladder
 

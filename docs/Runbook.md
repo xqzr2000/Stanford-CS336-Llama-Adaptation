@@ -1,5 +1,7 @@
 # Runbook
 
+> **Track 3 is paused** (December 2026) before its first paid run; see the [plan](Plan.md). This checklist is kept for when it resumes.
+
 How to run Track 3 (the GPT-2 XL-class model on Modal) safely, phase by phase. The [plan](Plan.md) says what each phase does and what it may cost. This page says how to run it without surprises.
 
 The training code doesn't exist yet. Each phase's pull request adds its exact commands to the matching section below. Until then, this page holds the checks that apply to every paid run.

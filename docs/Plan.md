@@ -4,7 +4,37 @@ Train a GPT-2 XL-class language model from random weights on one Modal 8×H100 n
 
 This is Track 3. Tracks 1 and 2 (TinyStories and the 124M FineWeb-Edu model) run on Colab, and so does SST-5 fine-tuning of the 124M model ([plan](SST5-Plan.md)). Post-training happens only here, in Phase 6: small-scale SFT and DPO on the 124M model were dropped on December 4, 2026, because what they would teach is mostly specific to that model.
 
-**Status:** planned. No Track 3 code exists yet. This plan comes first, and the code follows one phase at a time, each in its own pull request.
+**Status: paused (December 2026), before any Track 3 code or paid run.** The reason is money and time: GPT-2 XL's score was a learning milestone, not a model I needed, and at this budget the run would produce a ~1.4B model far weaker than open models of its size, a cost I can't justify for what it would teach right now. The budget goes to [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR) instead, which builds on the pretrained SmolLM2-1.7B. The [README](../README.md#3-track-3-a-gpt-2-xl-level-model-paused) and the [learning log](Learning-Progress.md) record the decision. The plan below is kept as written, ready if Track 3 resumes: the code would follow one phase at a time, each in its own pull request.
+
+## Why GPT-2 XL
+
+*Moved here from the README when Track 3 was paused, as written while it was planned.*
+
+[GPT-2 XL](https://openai.com/index/gpt-2-1-5b-release/), the roughly **1.5-billion-parameter** model OpenAI released in **November 2019**, feels like a meaningful milestone to aim for. Its [paper](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) showed that a model trained only to **predict the next token** of web text starts doing tasks it was never trained for: answering questions, translating, summarizing. If you add "TL;DR:" after a news article, the model will continue with a summary, because that pattern appears all over the web. The results were rough, but they improved steadily as the models grew, and the 1.5B model was the largest and best of the family. It was an early glimpse of what researchers would call [emergent abilities](https://arxiv.org/abs/2206.07682) in 2022, and the seed from which GPT-3 and today's assistants grew.
+
+That November date was the end of a staged rollout. OpenAI released GPT-2 over the course of 2019, citing concerns about potential misuse: the smallest model (124M parameters) came out with the paper in February, the 355M model followed in May, and the 774M model in August. The full 1.5B model arrived last, when OpenAI reported it had seen "no strong evidence of misuse so far." It's worth being precise about what that history shows: the misuse concern wasn't about the 1.5B model alone. Every model above 124M was initially withheld, and each was released only after OpenAI had watched the previous one for abuse. The 1.5B model simply sat at the top of that ladder, and was held back the longest (nine months), as the largest and most capable model in the family.
+
+That ladder is exactly why I'm taking my shot at the GPT-2 family. These are the models OpenAI considered capable enough to meter out one rung at a time, and they're the last generation where the flagship is small enough for one person to train: OpenAI's next flagship, GPT-3, had 175 billion parameters. Having already trained a 124M-parameter Llama-style model on a single L4, I'm planning a GPT-2 XL-level run (roughly 1–1.4B parameters) on 8 H100 GPUs. My interest is practical: **how much of that 1.5B-level performance can one person reproduce today with modern training techniques and a tightly controlled compute budget?**
+
+Training at this scale is still *dangerous to my wallet*. After already paying for H100 time in another course project, I know how quickly a training experiment can become an expensive lesson. But with today's open tools, GPU rentals, and more efficient recipes, a **GPT-2 XL–level target** is at least something I can plan toward, test in stages, and potentially reach on my own.
+
+The key distinction is that **model size is not model capability**. Parameter count describes how many learned weights a model has, but results also depend on the **number of tokens used in training**, the data's quality and diversity, architecture, optimization, and evaluation. A ~1.5B model trained on about 10B tokens should not be assumed to behave like a similarly sized model trained on trillions. For context, [Meta reports up to 9T pretraining tokens for Llama 3.2 1B](https://huggingface.co/meta-llama/Llama-3.2-1B)—far beyond this project's planned token budget. Research on [compute-optimal language model training](https://arxiv.org/abs/2203.15556) also shows why the balance between model size and training data matters.
+
+Today's capable 1–2B models are about GPT-2 XL's size, but trained on roughly a thousand times more tokens than a GPT-2-level run:
+
+| Model | Year | Parameters | Training tokens | Tokens per parameter | Training cost |
+| --- | --- | ---: | ---: | ---: | ---: |
+| GPT-2 XL (OpenAI) | 2019 | 1.5B | not published | — | ~USD 43,000 ([estimate](https://github.com/karpathy/nanochat)) |
+| GPT-2 XL reproduction, [llm.c](https://github.com/karpathy/llm.c/discussions/677) | 2024 | 1.6B | 32B | ~20 | USD 672 |
+| [nanochat](https://github.com/karpathy/nanochat), GPT-2 XL-level | 2026 | ~1–1.4B | ~7–15B | ~8–10.5 | ~USD 48 (2 h on 8×H100 at USD 3/GPU-hour) |
+| **This project, Track 3 (planned, paused)** | 2026–27 | ~1–1.4B | ~8–15B | ~8–10.5 | **USD 180–290** (all phases, on Modal) |
+| Llama 3.2 1B (Meta) | 2024 | 1.2B | 9T | ~7,300 | — |
+| Qwen2.5-1.5B (Alibaba) | 2024 | 1.5B | 18T | ~12,000 | — |
+| SmolLM2-1.7B (Hugging Face) | 2025 | 1.7B | 11T | ~6,500 | ~USD 250,000 |
+
+Token counts for Qwen2.5 and SmolLM2, and SmolLM2's cost, are from the [SmolLM2 paper](https://arxiv.org/abs/2502.02737); Llama 3.2's is from Meta's model card. The gap to the bottom rows is mostly training data and compute, not the architecture.
+
+So I am **not claiming that reaching ~1–1.4B parameters produces today's small-model abilities**, or that matching one benchmark recreates GPT-2 XL in every respect. The project will report **parameters, training tokens, evaluation results, and actual compute spending** together.
 
 ## Why the modern recipe, not a classic GPT-2 XL reproduction
 

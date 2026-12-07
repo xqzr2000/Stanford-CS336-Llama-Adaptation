@@ -139,7 +139,52 @@ Track 3 is paused, not dropped. What it would teach, writing multi-GPU training,
 
 **The record:** [Track 3 plan](docs/Plan.md), with why GPT-2 XL, how today's small models compare and the cost model · [paid-run checklist](docs/Runbook.md) · [Modal infrastructure journal](docs/cloud-walker-Modal.md) · the [learning log](docs/Learning-Progress.md), which shows how the plan was made and why it was paused.
 
-## 4. What this repository demonstrates
+## 4. Why GPT-2, and my understanding of the scaling law
+
+The three model sizes came from several sources at once: Stanford CS336 Assignment 1 (a small model on TinyStories), CMU 11-711's Build Your Own Llama assignment (a Llama-style model), Andrej Karpathy's GPT-2 work ([build-nanogpt](https://github.com/karpathy/build-nanogpt) at 124M, the [llm.c 1.6B reproduction](https://github.com/karpathy/llm.c/discussions/677) and [nanochat](https://github.com/karpathy/nanochat)'s GPT-2 XL target), and the GPT-2 family itself.
+
+### GPT-2, then the scaling-law paper
+
+OpenAI released GPT-2 in four sizes over 2019: 124M with the paper in February, 355M in May, 774M in August and 1.5B in November ([release report](https://arxiv.org/abs/1908.09203); the paper's Table 2 lists them as 117M, 345M, 762M and 1542M). The [paper](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) already showed the trend: WebText training and test performance improved together as the model grew, and all four sizes still underfit WebText.
+
+Eleven weeks after the 1.5B release, in January 2020, OpenAI published [Scaling Laws for Neural Language Models](https://arxiv.org/abs/2001.08361) (Kaplan et al.). It trains its own models rather than studying the GPT-2 checkpoints, but on GPT-2's setup: WebText2, an extended version of GPT-2's WebText, the same 50,257-token BPE and 1,024-token context, and models from 768 to 1.5 billion non-embedding parameters, up to about GPT-2 XL's size. Four of its ten authors (Radford, Wu, Child and Amodei) were also GPT-2 authors. GPT-2 showed that bigger was better; the paper measured how much:
+
+- Loss falls as a smooth power law in parameters (N), training tokens (D) and compute (C), across more than seven orders of magnitude.
+- Size matters much more than shape: depth against width changes little.
+- Larger models are more sample-efficient: they reach the same loss with fewer tokens.
+- Extra compute should go mostly into a larger model (N ∝ C^0.73), and only a little into more data.
+
+The last point was later revised. [Hoffmann et al. (2022)](https://arxiv.org/abs/2203.15556) found that parameters and training tokens should grow at the same rate, about 20 tokens per parameter, and that many large models of the time were undertrained. Today's small models go much further: SmolLM2-1.7B was trained on about 6,500 tokens per parameter ([Plan](docs/Plan.md)).
+
+### Climbing the same ladder
+
+My plan followed GPT-2's ladder: start with a model small enough to understand line by line, move to GPT-2's entry size, then aim at its largest.
+
+| | Track 1 | Track 2 | Track 3 (planned, paused) |
+| --- | --- | --- | --- |
+| Parameters | 22.7M | 124.7M | ~1–1.4B, aimed at GPT-2 XL (1.5B) |
+| Training tokens | 327.68M | 10.0B | ~8–15B |
+| Tokens per parameter | 14 | 80 | ~8–10.5 |
+| Training compute, ≈ 6 × parameters × tokens | 4.5 × 10¹⁶ FLOPs | 7.5 × 10¹⁸ FLOPs | ~4.8 × 10¹⁹ – 1.3 × 10²⁰ FLOPs |
+| Hardware and training time | Colab T4, about 2.1 h | Colab L4, 73.9 h | 8×H100, 3–6 h planned (USD 100–200 for the full run) |
+| What the text shows | Grammatical children's stories with continuity slips | Fluent educational prose with confident factual errors | — |
+
+**Ability grew with size.** After 41M tokens, the 22.7M model wrote broken sentences ("The red bird flew fast and the green kite.") and drifted between characters. After 328M tokens it wrote grammatical stories with a clear plot, but it still lost track of details. The 124.7M model writes fluent prose about the topics in its educational web data, yet it makes confident errors of fact and logic, and loops under greedy decoding: its logged sample defines a prime number as a number "divisible by more than 10". Each size step changed the kind of mistake, not only how often it happened.
+
+**Within each size, ability grew with tokens.** Eight times more tokens took Track 1's full-split validation loss from 1.6544 to 1.4099. In Track 2, going from 3.0B to 10.0B tokens took it from 3.126 to 2.984, HellaSwag from 28.62% to 31.19% and the factual probes from 67% to 73% ([checkpoint comparison](#checkpoint-comparison)). The learning-rate decay did much of that work, so the token count is not the only variable. Track 2's 80 tokens per parameter is four times the Hoffmann ratio, and the loss was still falling, consistent with why today's small models are trained far longer than compute-optimal.
+
+**Compute grew faster than ability.** From 22.7M to 124.7M parameters, the training compute grew about 170 times, but the training time only 35 times, because the L4 is faster than the T4. The step from 124.7M to ~1.4B is only about 6–17 times more compute again, because the plan uses fewer tokens per parameter, but it no longer fits the hardware I had:
+
+- **Memory.** AdamW with FP32 weights, gradients and optimizer state needs about 16 bytes per parameter: about 22 GB for 1.4B parameters, nearly all of an L4's 24 GB before any activations.
+- **Time.** At Track 2's measured L4 speed (about 29 TFLOP/s), the run would take roughly 450–1,200 hours, or 45–120 of my 10-hour Colab sessions.
+
+That is why Track 3 needs a rented 8×H100 node, and why I had to think twice before spending money on it ([why it's paused](#3-track-3-a-gpt-2-xl-level-model-paused)).
+
+### What the journey taught me
+
+My three tracks are not a controlled scaling experiment. Kaplan et al. kept the data and tokenizer fixed and changed one thing at a time; my models differ in dataset, tokenizer and architecture, so their losses can't sit on one curve or give an exponent. What the tracks gave me is the experience behind each term of the law: more tokens lowered the loss within a model (D), a larger model changed what it could write (N), and every step cost about parameters × tokens in compute (C), which is where the ladder stopped. GPT-2's four sizes showed OpenAI the trend that the scaling-law paper turned into equations; climbing three sizes of my own showed me the same trend at my scale, up to the point where my budget ends.
+
+## 5. What this repository demonstrates
 
 Across the completed experiments, the main skills I wanted to practice—and document with evidence—are:
 
@@ -151,7 +196,7 @@ Across the completed experiments, the main skills I wanted to practice—and doc
 
 Completed measurements belong to the Colab tracks. Distributed training, the Muon optimizer, CORE evaluation and the larger Modal model belong to the **paused Track 3**: they are planned, not skills I claim to have demonstrated in this repository.
 
-## 5. Repository guide
+## 6. Repository guide
 
 ```text
 Stanford-CS336-Llama-Adaptation/
@@ -179,7 +224,7 @@ Stanford-CS336-Llama-Adaptation/
 
 For the FineWeb-Edu models, [open the inference comparison notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb), set `SOURCE = 'github'` and run all on a T4 or an L4: it downloads the [final](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1) and [Stage 1](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1) releases and compares them with GPT-2 124M. To check a release's validation loss on a CPU, run [`scripts/verify_release.py`](scripts/verify_release.py) (see [Check it yourself](#check-it-yourself)). To classify your own sentences with the SST-5 classifier, open the [SST-5 notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb) and follow the [Colab guide](CS336_Colab/README.md#use-or-repeat-it). The [Colab guide](CS336_Colab/README.md#fineweb-edu) explains how to repeat the training run.
 
-## 6. Status and what's next
+## 7. Status and what's next
 
 **This repository is complete at its current scope.** Tracks 1 and 2 are done, with SST-5 fine-tuning as their last experiment, and the three FineWeb-Edu releases (the final model, the Stage 1 model and the SST-5 classifier) each have a CPU check that reproduces their headline number. Small-scale SFT and DPO on the 124.7M model were dropped: post-training belongs with a model large enough for its answers to mean something.
 
@@ -196,6 +241,7 @@ The broader goal is to understand **how a language model is built, trained, eval
 - [Stanford CS336: Language Modeling from Scratch](https://cs336.stanford.edu/) and [Assignment 1: Basics](https://github.com/stanford-cs336/assignment1-basics) — tokenizer, Transformer, training loop, and evaluation foundations.
 - [CMU 11-711: Build Your Own Llama](https://cmu-l3.github.io/anlp-fall2025/assignments/assignment1) — Llama-style architecture and downstream fine-tuning ideas.
 - [OpenAI GPT-2 paper (2019)](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) and [GPT-2 1.5B release](https://openai.com/index/gpt-2-1-5b-release/) — historical model and release context.
+- [Kaplan et al. (2020), Scaling Laws for Neural Language Models](https://arxiv.org/abs/2001.08361) — loss as a power law in parameters, data and compute, measured on GPT-2's setup.
 - [Hoffmann et al. (2022), Training Compute-Optimal Large Language Models](https://arxiv.org/abs/2203.15556) — why parameter count and training-token budget must be considered together.
 - [Andrej Karpathy's nanochat](https://github.com/karpathy/nanochat) and [GPT-2 benchmark leaderboard](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md) — modern training and CORE evaluation references for the paused third track.
 

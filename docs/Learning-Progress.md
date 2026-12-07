@@ -255,6 +255,18 @@ We committed the [metrics](../CS336_Colab/TinyStories/runs/metrics.json) and [le
 
 **Next.** None in this repository: it is complete at this scope.
 
+## December 6, 2026 · Track 3 research notes: ApexLM
+
+**Goal.** Track 3 stays paused for cost. While it is, outside work that could change the plan goes into a new [research notes](Track3-Research.md) page, as proposals inside the same USD 180–290 budget. `Plan.md` is unchanged except for a link.
+
+**First entry: ApexLM.** On [PreTrainBench](https://pretrainbench.org/), Gemini 4 Neon was given 16 H100s for 24 hours and built ApexLM: a 5.38B-parameter MoE with 1.06B active, trained on about 34.5B tokens, with a write-up of its 25 experiments. Its training stages used about 283 GPU-hours, roughly 6–12 times the planned full run.
+
+**What we learned.** A result from another project means little until it is checked against the reference the plan builds on. Compared with nanochat's own experiment log, most of ApexLM's findings were either already in the plan (ReLU², QK-norm, Muon with AdamW, a form of value residual) or measured negative at GPT-2 scale (MoE, multi-token prediction, document-masked attention). The one that stands out is data: ApexLM built its mix around ClimbMix, and ClimbMix was nanochat's largest single speed-up (27% less time to GPT-2). Both projects also had results that reversed after the learning-rate decay or at equal wall-clock time, so the notes ask that variants be compared that way.
+
+**Proposals.** ClimbMix as the default data; one optional test of a per-head attention gate; a causality test, a throughput check and atomic checkpoint writes in the Phase 2 and 3 gates. The ClimbMix saving could bring the full-run estimate from USD 100–200 to roughly USD 75–155. That is an estimate, not a measurement.
+
+**Next.** Add entries as useful findings come up. Apply the accepted proposals to the plan if Track 3 resumes.
+
 ## Entry template
 
 Append a dated entry above this template.

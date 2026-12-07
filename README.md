@@ -137,7 +137,7 @@ Track 3 was the next step up: write a modern multi-GPU trainer, train a ~1–1.4
 
 Track 3 is paused, not dropped. What it would teach, writing multi-GPU training, the Muon optimizer and CORE evaluation, isn't covered by the completed tracks or by SmolOCR, and the plan is ready if the budget allows it later.
 
-**The record:** [Track 3 plan](docs/Plan.md), with why GPT-2 XL, how today's small models compare and the cost model · [paid-run checklist](docs/Runbook.md) · [Modal infrastructure journal](docs/cloud-walker-Modal.md) · the [learning log](docs/Learning-Progress.md), which shows how the plan was made and why it was paused.
+**The record:** [Track 3 plan](docs/Plan.md), with why GPT-2 XL, how today's small models compare and the cost model · [research notes](docs/Track3-Research.md), outside findings collected while it is paused · [paid-run checklist](docs/Runbook.md) · [Modal infrastructure journal](docs/cloud-walker-Modal.md) · the [learning log](docs/Learning-Progress.md), which shows how the plan was made and why it was paused.
 
 ## 4. Why GPT-2, and my understanding of the scaling law
 

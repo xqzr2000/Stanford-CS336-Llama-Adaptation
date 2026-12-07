@@ -6,6 +6,8 @@ This is Track 3. Tracks 1 and 2 (TinyStories and the 124M FineWeb-Edu model) run
 
 **Status: paused (December 2026), before any Track 3 code or paid run.** The reason is money and time: GPT-2 XL's score was a learning milestone, not a model I needed, and at this budget the run would produce a ~1.4B model far weaker than open models of its size, a cost I can't justify for what it would teach right now. The budget goes to [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR) instead, which builds on the pretrained SmolLM2-1.7B. The [README](../README.md#3-track-3-a-gpt-2-xl-level-model-paused) and the [learning log](Learning-Progress.md) record the decision. The plan below is kept as written, ready if Track 3 resumes: the code would follow one phase at a time, each in its own pull request.
 
+Outside findings that could change this plan are collected in the [Track 3 research notes](Track3-Research.md), as proposals to apply if Track 3 resumes.
+
 ## Why GPT-2 XL
 
 *Moved here from the README when Track 3 was paused, as written while it was planned.*

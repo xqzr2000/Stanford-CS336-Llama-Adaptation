@@ -285,22 +285,21 @@ SFT warm-starts the optimizer from the base run, which needs the same 8 processe
 
 There are no published ChatCORE figures for a ClimbMix-trained depth-24 model to compare with; the checks are relative (above chance, above the base model, DPO against SFT). nanochat describes its GPT-2-grade chat model as a bit like talking to a kindergartener; expect that.
 
-#### Chat on Colab
+#### Download, release and chat
+
+**Download** each export (about 2.8 GB) to your machine. The Volume's web page can't download files over 16 MiB, so use the Modal CLI: `modal volume get cs336-track3 exports/sft-d24 ./sft-d24` on your own machine is the most direct. Through Codespaces, a browser download over a forwarded port breaks after about 5 minutes (December 20: every attempt ended in `BrokenPipeError` and restarted from zero), so split the file first and join it at home:
 
 ```bash
-m volume get cs336-track3 exports/dpo-d24 ./dpo-d24     # about 2.8 GB, to your machine; then upload the folder to Google Drive
+m volume get cs336-track3 exports/sft-d24 /workspaces/exports/          # in the Codespace
+cd /workspaces/exports && tar -cf sft-d24.tar sft-d24 && split -b 700m -d sft-d24.tar sft-d24.tar.part && rm -r sft-d24 sft-d24.tar
+python3 -m http.server 8000                                             # Ports tab: keep 8000 Private; download each part
 ```
 
-In a Colab notebook with a T4, after the setup cell of the walkthrough notebook:
+On the Mac, `cat sft-d24.tar.part* > sft-d24.tar && tar -xf sft-d24.tar`, then compare `shasum -a 256 sft-d24/model.pt` with `export.json`'s `model_sha256`.
 
-```python
-from google.colab import drive; drive.mount("/content/drive")
-from track3.chat import Chat
-from track3.export import load_exported
-model, tok = load_exported("/content/drive/MyDrive/dpo-d24", device="cuda")   # checks the SHA-256 first
-chat = Chat(model, tok)
-print(chat.ask("Why is the sky blue?"))
-```
+**Release** on Hugging Face (account `xqzr200`), from the folders on your machine: [`scripts/hf_upload_track3.py`](../scripts/hf_upload_track3.py) checks each folder's hashes, creates the repository, uploads it and adds the model card from [`docs/huggingface/`](huggingface).
+
+**Chat** with [`notebooks/Track3_Chat.ipynb`](../notebooks/Track3_Chat.ipynb) on a Colab T4: it downloads the released models, checks their SHA-256 and runs the same prompts through both.
 
 #### If something fails
 

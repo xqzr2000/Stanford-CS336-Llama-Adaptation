@@ -17,6 +17,15 @@ phase, the numbers that mean pass or fail, and what to do when one fails.
     m run -m track3.modal_train --action chatcore --run sft-d24         # ChatCORE on all problems
     m run -m track3.modal_train --action export --run dpo-d24           # float16 for a T4, /vol/exports/dpo-d24
 
+**Closing the terminal.** The launch hands the run to Modal with ``spawn`` and prints
+its function call ID; from then on nothing depends on your terminal, so with ``--detach``
+you can close it or stop the Codespace. (Until December 20 the launcher waited on the
+call with ``.remote()``: stopping the Codespace then cancelled the full run at step 342.)
+To test this cheaply, without GPUs:
+
+    m run --detach -m track3.modal_train --action detach-test       # 6 minutes on a CPU; stop the Codespace now
+    m run -m track3.modal_train --action status --run _detach_test  # later: summary.finished is true
+
 Each run lives in ``/vol/runs/<run>`` on the Volume: ``checkpoints/``,
 ``metrics.jsonl``, ``summary.json`` and the config it ran with. Starting a run
 whose directory already has a checkpoint **resumes** it, so after a failure or a
@@ -90,7 +99,7 @@ PRESETS = {
                              "core_bundle": EVAL_BUNDLE}},
     # Phase 5: depth 24 to GPT-2 XL's CORE. Set --max-usd from the pilot's projection.
     "full": {"run": "full-d24", "calls": [None], "max_usd": 170.0, "reserve_minutes": 10,
-             "config": {"depth": 24, "device_batch_size": 16, "eval_every": 250, "checkpoint_minutes": 30,
+             "config": {"depth": 24, "device_batch_size": 16, "eval_every": 250, "checkpoint_minutes": 15,
                         "core_bundle": EVAL_BUNDLE}},
     # Phase 6 (optional first step): SFT of the depth-12 rehearsal model, to test SFT on the node cheaply.
     "sft-d12": {"run": "sft-d12", "module": "track3.sft", "calls": [None], "max_usd": 5.0, "reserve_minutes": 3,
@@ -143,6 +152,14 @@ volume = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True, version=2)
 control = modal.Dict.from_name(CONTROL, create_if_missing=True)
 
 
+def _latest(out: Path) -> str:
+    """The name in the run's checkpoints/LATEST, or "" before the first checkpoint."""
+    try:
+        return (out / "checkpoints" / "LATEST").read_text().strip()
+    except OSError:
+        return ""
+
+
 @app.function(image=gpu_image, gpu=GPU, volumes={VOL: volume}, timeout=CALL_TIMEOUT, retries=0)
 def train(cfg: dict, module: str = "track3.trainer") -> dict:
     """One call: start 8 processes of ``module`` (trainer, sft or dpo) with torchrun and watch them."""
@@ -157,14 +174,16 @@ def train(cfg: dict, module: str = "track3.trainer") -> dict:
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
     cmd = [sys.executable, "-m", "torch.distributed.run", "--standalone", f"--nproc_per_node={N_GPUS}", "-m", module, "--config", str(config_path)]
     proc = subprocess.Popen(cmd, env=env)
-    last_commit = time.time()
+    last_commit, latest = time.time(), _latest(out)
     while proc.poll() is None:
         time.sleep(20)
         if control.get(f"stop:{cfg['run']}", False):
             (out / "STOP").touch()  # the trainer checks for it before every step
-        if time.time() - last_commit > 600:
-            volume.commit()  # persist checkpoints as they appear
-            last_commit = time.time()
+        # Commit when a new checkpoint is complete (LATEST is rewritten last), so a killed
+        # container loses at most the steps since it; and every 10 minutes for the metrics.
+        if _latest(out) != latest or time.time() - last_commit > 600:
+            volume.commit()
+            last_commit, latest = time.time(), _latest(out)
     volume.commit()
     summary_path = out / "summary.json"
     summary = json.loads(summary_path.read_text()) if summary_path.exists() else {}
@@ -239,6 +258,30 @@ def driver(configs: list[dict], module: str = "track3.trainer") -> list[dict]:
     return results
 
 
+@app.function(image=cpu_image, volumes={VOL: volume}, timeout=30 * 60)
+def detach_test(minutes: int = 6) -> dict:
+    """No GPU: writes a line every 30 s to /vol/runs/_detach_test, then summary.json.
+
+    Launched the same way as training (``spawn``), so it shows that a run survives your
+    terminal closing: start it, stop the Codespace, and check ``summary.finished`` later.
+    """
+    out = Path(RUNS) / "_detach_test"
+    out.mkdir(parents=True, exist_ok=True)
+    for name in ("metrics.jsonl", "summary.json"):
+        (out / name).unlink(missing_ok=True)
+    volume.commit()
+    start = time.time()
+    for beat in range(minutes * 2):
+        with open(out / "metrics.jsonl", "a") as f:
+            f.write(json.dumps({"beat": beat, "seconds": round(time.time() - start)}) + "\n")
+        volume.commit()
+        time.sleep(30)
+    summary = {"run": "_detach_test", "finished": True, "beats": minutes * 2, "seconds": round(time.time() - start)}
+    (out / "summary.json").write_text(json.dumps(summary, indent=2))
+    volume.commit()
+    return summary
+
+
 @app.function(image=cpu_image, volumes={VOL: volume}, timeout=600)
 def status(run: str, last: int = 5) -> dict:
     out = Path(RUNS) / run
@@ -275,14 +318,25 @@ def main(preset: str = "smoke", run: str = "", action: str = "train", overrides:
     if action == "export":
         print(json.dumps(export.remote(run or PRESETS[preset]["run"]), indent=2))
         return
+    if action == "detach-test":
+        call = detach_test.spawn()
+        print(f"started function call {call.object_id}: 6 minutes, no GPU. Stop the Codespace now, then check "
+              f"later with --action status --run _detach_test (summary.finished should be true).", flush=True)
+        print(json.dumps(call.get(), indent=2))
+        return
     if action != "train":
-        raise ValueError("--action is train, stop, status, core, chatcore or export")
+        raise ValueError("--action is train, stop, status, core, chatcore, export or detach-test")
     configs = build_configs(preset, run, json.loads(overrides) if overrides else None, max_usd)
     first, module = configs[0], PRESETS[preset].get("module", "track3.trainer")
     usd = max_usd if max_usd > 0 else PRESETS[preset]["max_usd"]
     print(f"{preset} ({module}): run {first['run']}, {len(configs)} call(s), cap USD {usd:.0f} per call "
           f"({first['time_limit_minutes']:.0f} min of training)")
-    for summary in driver.remote(configs, module):
+    # spawn, not remote: a call the terminal waits on with .remote() is cancelled when the
+    # terminal goes away, even with --detach (the full run on December 20, at step 342).
+    call = driver.spawn(configs, module)
+    print(f"started function call {call.object_id}. It no longer needs this terminal: with --detach you can "
+          f"close it or stop the Codespace now. Check it with --action status --run {first['run']}.", flush=True)
+    for summary in call.get():
         print(json.dumps({k: summary.get(k) for k in ("run", "step", "finished", "stop_reason", "val_bpb", "val_loss",
                                                       "val_accuracy", "core", "chatcore", "median_step_seconds",
                                                       "peak_memory_gb", "wall_seconds_this_call")}, indent=2))

@@ -28,7 +28,7 @@ m volume ls <volume> <path>                            # check checkpoints and m
 m volume get <volume> <path> -                         # read a small file, e.g. metrics
 ```
 
-- **Always `--detach`.** The job keeps running after Codespaces closes. Save each app ID in the [Modal journal](cloud-walker-Modal.md).
+- **Always `--detach`, and wait for the call ID.** `--detach` keeps the app alive, but a call that your terminal is still waiting on is cancelled when the terminal goes away. The Track 3 launchers start their work with `spawn` and print `started function call fc-…`; only after that line is it safe to close the terminal or stop the Codespace. (On December 20 the launcher still waited with `.remote()`, and stopping the Codespace cancelled the full run at step 342.) Save each app ID in the [Modal journal](cloud-walker-Modal.md).
 - **Progress, not just "running".** An app can be running without training. Check that the logged step and the latest checkpoint advance.
 - **Stop cleanly.** The trainer will save a checkpoint at a fixed interval and on a stop signal, so a stopped job resumes from its last checkpoint on the next launch. Phase 3 tests this.
 
@@ -144,6 +144,8 @@ m run -m track3.modal_train --action core --run smoke-d12           # CORE on th
 m volume get cs336-track3 runs/smoke-d12/metrics.jsonl metrics.jsonl  # the whole log, for plotting
 ```
 
+**Closing Codespaces.** Wait for the launcher's `started function call fc-…` line; after it, closing the terminal or stopping the Codespace doesn't touch the run. To check this on your account without a GPU (a few cents): `m run --detach -m track3.modal_train --action detach-test`, stop the Codespace as soon as the call ID prints, come back after 6 minutes or more, and run `m run -m track3.modal_train --action status --run _detach_test`. `summary.finished: true` with 12 beats means a run survives the terminal.
+
 `--action stop` asks the run to stop through a small Modal Dict (`cs336-track3-control`); the function checks it every 20 seconds and the trainer before every step, so it stops within about half a minute, after saving. Prefer it to `m app stop`, which kills the run without a checkpoint (it still resumes from the last periodic one).
 
 | Preset | Run name | What | Cap per call (USD) |
@@ -244,7 +246,9 @@ If a rehearsal run stops at its cap before finishing, score it with `--action co
 m run --detach -m track3.modal_train --preset full --max-usd <the pilot's projection, at most 170>
 ```
 
-Checkpoints every 30 minutes (one rolling copy, plus the final one), validation every 250 steps, and CORE on every example at the end, as nanochat's leaderboard does it. The stop rule is the cost cap. If the cap stops the run before the schedule ends, the final checkpoint is still scored: `m run -m track3.modal_train --action core --run full-d24`. The target is CORE above 0.256525 (GPT-2 XL); one run, one score ([plan](Plan.md#cost-model)).
+Before launching, if the Codespace will be stopped while the run trains, run the detach test above once.
+
+Checkpoints every 15 minutes (one rolling copy, plus the final one; each is committed to the Volume as soon as it is complete, so an interruption loses at most about USD 10 of steps), validation every 250 steps, and CORE on every example at the end, as nanochat's leaderboard does it. The stop rule is the cost cap. If the cap stops the run before the schedule ends, the final checkpoint is still scored: `m run -m track3.modal_train --action core --run full-d24`. The target is CORE above 0.256525 (GPT-2 XL); one run, one score ([plan](Plan.md#cost-model)).
 
 ## Phase 6 · Chat
 
@@ -318,6 +322,7 @@ print(chat.ask("Why is the sky blue?"))
 | Symptom | What to do |
 | --- | --- |
 | The job stopped or timed out | Check the last committed checkpoint and its step, then relaunch with the same run ID. It resumes there. |
+| The log shows `Received a cancellation signal while processing input`, then the steps end | Something cancelled the call: `m app stop`, or (before December 20) the terminal that launched it going away. Relaunch with the same command; it resumes from the last checkpoint and drops the metrics lines after it. |
 | The app is running but the step doesn't advance | Stop it. Look for the first error in the log, record it in the journal, and fix it before relaunching. The stall guard should catch this on its own. |
 | Loss spike or NaN | The spike guard rolls back to the last checkpoint on its own and continues with new batches (`rollback` events in `metrics.jsonl`). After 3 rollbacks the run stops: lower the learning rate or check the data at those steps. |
 | Out of memory | Lower the per-GPU micro-batch. Gradient accumulation keeps the global batch, and the run's math, unchanged. |

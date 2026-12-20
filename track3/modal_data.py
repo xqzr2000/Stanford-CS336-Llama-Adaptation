@@ -161,4 +161,8 @@ def main(
         raise SystemExit(f"unknown stage {stage!r}")
     if not 0 < tokenizer_shards <= train_shards < climbmix.VAL_SHARD:
         raise SystemExit("need 0 < tokenizer_shards <= train_shards < 6542")
-    pipeline.remote(stage, train_shards, tokenizer_shards, max_chars, doc_cap)
+    # spawn, not remote: a call the terminal waits on is cancelled if the terminal goes away,
+    # even with --detach (track3/modal_train.py). The log is in the app's logs either way.
+    call = pipeline.spawn(stage, train_shards, tokenizer_shards, max_chars, doc_cap)
+    print(f"started function call {call.object_id}; with --detach you can close this terminal now", flush=True)
+    call.get()

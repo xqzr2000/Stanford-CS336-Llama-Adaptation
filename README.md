@@ -234,7 +234,7 @@ Stanford-CS336-Llama-Adaptation/
 │   ├── Runbook.md                       # Checks for Track 3's paid training runs
 │   ├── Learning-Progress.md             # Chronological experiments and troubleshooting
 │   └── cloud-walker-Modal.md            # Modal infrastructure and spending lessons
-├── track3/                              # Track 3 code, one package: data pipeline (Phase 1), Modal jobs; trainer to come
+├── track3/                              # Track 3 code, one package: data pipeline (Phase 1), the model (Phase 2); trainer to come
 │   └── assets/                          # Phase 1 results: the trained tokenizer and the token-file manifest
 ├── tests/                               # CPU tests for track3/
 ├── notebooks/

@@ -339,6 +339,29 @@ We committed the [metrics](../CS336_Colab/TinyStories/runs/metrics.json) and [le
 
 **Next.** Phase 2: the model, Muon and AdamW, the data loader, DDP, checkpoints and evaluation, with notebook sections 2–6.
 
+## December 19, 2026 · Phase 2, part 1: the model
+
+**Goal.** Write the model ([`track3/model.py`](../track3/model.py), [`track3/attention.py`](../track3/attention.py)) in nanochat's current recipe, and prove it is the same model nanochat trains, since nanochat's numbers are what the budget rests on. Phase 2 comes in parts, each with its notebook section: the model; Muon and AdamW; the data loader, DDP and checkpoints; the training loop and its Modal job; evaluation; SFT and DPO.
+
+**What the model is.** nanochat (commit `92d63d4`) has moved past the plan's list of block parts. Besides RoPE, QK-norm, ReLU², untied embeddings and soft-capped logits, it has sliding-window attention (three layers in four see 512 of 2,048 tokens), value embeddings on alternate layers, learned per-layer residual scalars, a "smear" of the previous token's embedding and a "backout" that subtracts the middle layer's output. We include all of it: the plan is to reach GPT-2's score with nanochat's recipe, not with a subset. The only addition is the optional per-head output gate for the Phase 4 test, which starts as exactly 1 so a gated model starts out identical to an ungated one.
+
+**Observed.**
+
+| Check | Result |
+| --- | --- |
+| Parameters, depth 12 and 24 | 286,261,730 and 1,384,122,122: the same as nanochat's model |
+| FLOPs per token, depth 24 | 4,775,225,616, the same as nanochat's estimate |
+| Same weights loaded into both models | Identical logits (largest difference 0.0), with grouped-query attention and sliding windows on |
+| Causality | Changing tokens from position t on leaves every earlier prediction bit-identical, for every variant |
+| Attention | Matches a longhand implementation for windows 0–100 and 1, 2 and 4 KV heads |
+| Loss at initialisation | 10.397 on real tokens; ln(32,768) = 10.397 |
+
+The 58 tests run in about 7 seconds on a CPU. The nanochat comparison runs only when `TRACK3_NANOCHAT` points to a nanochat clone, since nanochat isn't a dependency. The FlashAttention-3 backend needs a Hopper GPU, so the pilot checks it against PyTorch's attention before any long run.
+
+**What we learned.** Depth 24 has 1.38B parameters, but 604M of them (44%) are value-embedding tables, which are lookups and cost no FLOPs. So nanochat sizes its runs by the 730M "scaling" parameters: at its 9.5 tokens per scaling parameter, depth 24 wants 6.9B tokens, and Phase 1 prepared 10.24B. Also, a reference's comments can be stale: nanochat's code says the short window is "2048 -> 768", but its arithmetic gives 512, and 512 is what its model uses; ours matches the arithmetic, which is what the test checks.
+
+**Next.** Part 2: Muon and AdamW, with notebook section 3.
+
 ## Entry template
 
 Append a dated entry above this template.

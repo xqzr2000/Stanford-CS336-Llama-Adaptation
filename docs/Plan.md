@@ -93,7 +93,7 @@ Each phase has a spending cap and a gate: the next phase starts only when the ga
 | 5. Full run | Depth 24 to CORE ≥ 0.2565 | Modal 8×H100 | — | Set from the pilot; expected 85–170 |
 | 6. Chat | A few minutes of the SFT and DPO code on a tiny model; then SFT (and optionally DPO or RL), chat evaluation, FP16 export; chat on Colab | Colab, then Modal, then Colab | The tiny-model run's loss falls and only assistant tokens count in the SFT loss, before renting the node | 20 |
 
-**Progress.** Phase 1 done on December 19, 2026: 10,236,009,374 training tokens and 54,051,546 validation tokens, all checks passed, USD 0.85 ([learning log](Learning-Progress.md)). Phase 2 next.
+**Progress.** Phase 1 done on December 19, 2026: 10,236,009,374 training tokens and 54,051,546 validation tokens, all checks passed, USD 0.85 ([learning log](Learning-Progress.md)). Phase 2 is under way, in parts: the model is done and gives identical outputs to nanochat's given the same weights.
 
 **Expected total: about USD 180–265**, of which up to USD 75 is spent on phases 1–4 before committing to the full run. The rest of the USD 300 is a reserve, but it is not enough for a second full run. Modal's Starter plan includes USD 30 of compute credits each month, which covers the data work.
 

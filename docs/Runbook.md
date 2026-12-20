@@ -47,7 +47,7 @@ Turns ClimbMix into token files on the Modal Volume `cs336-track3`, on CPUs only
 
 ```bash
 git log -1 --format=%h
-uv run --locked pytest -q                                          # expect: 20 passed, 1 skipped
+uv run --locked --extra cpu pytest -q                              # expect: all pass; the skips are opt-in tests (network, nanochat)
 TRACK3_NETWORK=1 uv run --locked pytest -q -k real_shard           # optional: downloads one real shard (92 MB) and checks its SHA-256
 ```
 

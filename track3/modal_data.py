@@ -99,7 +99,7 @@ def eval_bundle() -> list[str]:
 
 @app.function(**common, cpu=2.0, memory=4096, timeout=60 * 60)
 def chat_data() -> dict:
-    """The chat datasets onto the Volume (about 1.4 GB), every file checked by SHA-256."""
+    """The chat datasets onto the Volume (about 1.3 GB), every file checked by SHA-256."""
     paths = chat_tasks.download_all(CHAT)
     problems = chat_tasks.check_chat_data(CHAT)
     volume.commit()

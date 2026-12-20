@@ -16,7 +16,6 @@ import pytest
 pytest.importorskip("modal")
 
 from track3 import modal_train  # noqa: E402
-from track3.config import TrainConfig  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -33,12 +32,18 @@ def test_launcher_imports_without_pytorch():
 @pytest.mark.parametrize("preset", sorted(modal_train.PRESETS))
 def test_presets_are_valid_trainer_configs(preset):
     configs = modal_train.build_configs(preset)
-    assert configs and all(isinstance(TrainConfig.from_dict(c), TrainConfig) for c in configs)
+    module = modal_train.PRESETS[preset].get("module", "track3.trainer")
+    config_cls = modal_train.MODULES[module][0]
+    assert configs and all(isinstance(config_cls.from_dict(c), config_cls) for c in configs)
     for c in configs:
         assert c["out_dir"] == f"/vol/runs/{c['run']}"
-        assert c["attention_backend"] == "fa3" and c["compile"] and c["compute_dtype"] == "bfloat16"
+        assert c["attention_backend"] == "fa3"
         usd = c["time_limit_minutes"] / 60 * modal_train.USD_PER_HOUR
         assert usd < modal_train.PRESETS[preset]["max_usd"]
+        if module != "track3.trainer":  # Phase 6: from another run's checkpoints, on the chat data
+            assert c["data_dir"] == modal_train.CHAT_DATA and c["base_checkpoint"].endswith("/checkpoints")
+            continue
+        assert c["compile"] and c["compute_dtype"] == "bfloat16"
         # CORE runs at the end of the smoke, rehearsal and full runs, on the bundle the data app puts there
         assert (c.get("core_bundle") == modal_train.EVAL_BUNDLE) == (preset != "pilot")
 

@@ -248,10 +248,70 @@ Checkpoints every 30 minutes (one rolling copy, plus the final one), validation 
 
 ## Phase 6 · Chat
 
-Filled in with part 6b (SFT, DPO, export). What exists now:
+Three steps on the node, each a preset of the same launcher ([`track3/modal_train.py`](../track3/modal_train.py)), then an export for chatting on Colab. The code is [`track3/sft.py`](../track3/sft.py), [`track3/dpo.py`](../track3/dpo.py), [`track3/chat_eval.py`](../track3/chat_eval.py) and [`track3/export.py`](../track3/export.py); notebook section 7 runs every step on a tiny model.
 
-- **The datasets onto the Volume**, once, on CPUs: `m run -m track3.modal_data --stage chat-data`. About 1.4 GB (nearly all SmolTalk's training split) into `/vol/chat_data`; every file is checked against [`track3/assets/chat_data.json`](../track3/assets/chat_data.json), and the stage fails if any differs.
-- **ChatCORE on any checkpoint**, as a command: `torchrun --standalone --nproc_per_node=8 -m track3.chat_eval --checkpoint DIR --tokenizer DIR --data /vol/chat_data`. HumanEval runs code the model wrote ([`track3/execution.py`](../track3/execution.py) guards against accidents, not hostile code), so run it only in throwaway environments: Modal containers and Colab runtimes.
+#### Before you launch
+
+1. Phase 5 is finished: `--action status --run full-d24` shows a final checkpoint.
+2. The chat datasets are on the Volume, once, on CPUs: `m run -m track3.modal_data --stage chat-data` (about 1.3 GB into `/vol/chat_data`; every file checked against [`track3/assets/chat_data.json`](../track3/assets/chat_data.json)).
+3. Spending limit: this month's spend so far + USD 20 (Phase 6's cap in the [plan](Plan.md#phases-gates-and-spending-caps)). The caps below add up to more than that: they are ceilings, and the pilot's throughput says how close to them the runs will come. If the projection is over, skip `sft-d12` and score ChatCORE on a subset (below).
+
+#### The steps
+
+```bash
+m run --detach -m track3.modal_train --preset sft-d12        # optional: SFT of the depth-12 rehearsal model, cap USD 5
+m run --detach -m track3.modal_train --preset sft            # SFT of full-d24 -> sft-d24, cap USD 14
+m run --detach -m track3.modal_train --preset dpo            # DPO of sft-d24 -> dpo-d24, cap USD 4
+m run -m track3.modal_train --action chatcore --run dpo-d24 --max-per-task 500   # ChatCORE, 500 problems per task
+m run -m track3.modal_train --action export --run dpo-d24    # float16, to /vol/exports/dpo-d24 (CPU, cents)
+```
+
+SFT warm-starts the optimizer from the base run, which needs the same 8 processes; it does one pass over nanochat's mix (about 790,000 conversations), with validation every 200 steps and ChatCORE on a subset (every multiple-choice question, 24 GSM8K and HumanEval problems) every 200 steps and at the end. DPO trains on 20,000 UltraFeedback pairs, 64 per step, with validation on 500 held-out pairs every 50 steps. Use `--max-per-task -1` for ChatCORE on every problem: GSM8K's 1,319 answers are generated, so it takes longest. HumanEval runs code the model wrote; [`track3/execution.py`](../track3/execution.py) guards against accidents, not hostile code, so run ChatCORE only in Modal containers and Colab runtimes, never on your own machine.
+
+#### Pass or fail
+
+| Check | Pass | Where |
+| --- | --- | --- |
+| SFT learns | Training loss and validation bits per byte fall; no `spike guard` stop | Log, `metrics.jsonl` |
+| SFT's ChatCORE | Above 0 at the end, and above the base model's (which is at chance: it has never seen a conversation) | `summary.json` |
+| DPO starts right | Validation loss at step 0 is 0.693 (log 2): policy and reference are the same model | Log |
+| DPO helps | Validation loss below 0.693 and "chosen preferred" above 50% at the end. If not, keep `sft-d24` as the chat model: DPO is optional in the plan | `summary.json` |
+| The chat model | ChatCORE of the model kept, recorded with its five task scores | `chatcore_step_*.json` |
+| Export | `export.json` lists the source checkpoint and the SHA-256 of `model.pt` (about 2.8 GB) | `--action export` output |
+
+There are no published ChatCORE figures for a ClimbMix-trained depth-24 model to compare with; the checks are relative (above chance, above the base model, DPO against SFT). nanochat describes its GPT-2-grade chat model as a bit like talking to a kindergartener; expect that.
+
+#### Chat on Colab
+
+```bash
+m volume get cs336-track3 exports/dpo-d24 ./dpo-d24     # about 2.8 GB, to your machine; then upload the folder to Google Drive
+```
+
+In a Colab notebook with a T4, after the setup cell of the walkthrough notebook:
+
+```python
+from google.colab import drive; drive.mount("/content/drive")
+from track3.chat import Chat
+from track3.export import load_exported
+model, tok = load_exported("/content/drive/MyDrive/dpo-d24", device="cuda")   # checks the SHA-256 first
+chat = Chat(model, tok)
+print(chat.ask("Why is the sky blue?"))
+```
+
+#### If something fails
+
+| Symptom | What to do |
+| --- | --- |
+| `checkpoint was written by N processes` at SFT start | The base run used another number of processes: add `--overrides '{"load_optimizer": false}'` (fresh optimizer state; nanochat notes that is slightly worse) |
+| SFT out of memory | `--overrides '{"device_batch_size": 8}'`; the batch per step stays the same |
+| DPO out of memory | `--overrides '{"pairs_per_device": 2}'` (it holds two copies of the model) |
+| DPO's validation loss rises from 0.693 | The learning rate is too high for this model: `--overrides '{"lr_frac": 0.005}'` and a new `--run` name |
+| `chat data differs from the record` | Run `--stage chat-data` again; if it still differs, compare the printed paths with `track3/assets/chat_data.json` before changing anything |
+
+#### Record
+
+- In the [Modal journal](cloud-walker-Modal.md): app IDs and billed cost of each step.
+- In the [learning log](Learning-Progress.md): SFT's and DPO's curves, ChatCORE of the base, SFT and DPO models with their task scores, and a few chat transcripts (good and bad).
 
 ## Recover from a failed or interrupted job
 

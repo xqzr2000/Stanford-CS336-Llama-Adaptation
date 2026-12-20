@@ -155,6 +155,9 @@ def main() -> None:
     from track3.tokenizer import Track3Tokenizer
 
     info = D.setup()
+    from track3.checkpoint import resolve
+
+    args.checkpoint = str(resolve(args.checkpoint))  # a run's checkpoints/ means its latest
     model, meta = load_model(args.checkpoint, device=info.device, attention_backend=args.attention_backend)
     tok = Track3Tokenizer.load(args.tokenizer)
     D.print0(f"ChatCORE on {args.checkpoint} (step {meta['step']}), {info.world_size} processes")

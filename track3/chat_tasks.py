@@ -14,6 +14,7 @@ on download.
 | ``GSM8K`` | openai/gsm8k | MIT | SFT (teaches arithmetic with the calculator) and ChatCORE (test) |
 | ``ARC`` | allenai/ai2_arc | CC BY-SA 4.0 | ChatCORE (ARC-Easy and ARC-Challenge test) |
 | ``HumanEval`` | openai/openai_humaneval | MIT | ChatCORE (runs the model's code, track3/execution.py) |
+| ``UltraFeedback`` | HuggingFaceH4/ultrafeedback_binarized | MIT | DPO (chosen and rejected answers) |
 
 No PyTorch import: the Modal data app downloads these on CPUs.
 """
@@ -68,7 +69,7 @@ def split_files(data_dir: str | Path, repo: str, subset: str, split: str, downlo
 
 
 def download_all(data_dir: str | Path) -> list[Path]:
-    """Every split SFT and ChatCORE read (about 1.4 GB, nearly all of it SmolTalk's training split)."""
+    """Every split SFT, DPO and ChatCORE read (about 1.3 GB, most of it SmolTalk's training split)."""
     out = []
     for key in read_json(RECORD)["splits"]:
         out += split_files(data_dir, *key.split("|"))
@@ -107,9 +108,17 @@ class HubDataset:
         return {column: self.table[column][physical].as_py() for column in self.table.column_names}
 
 
+_TABLES: dict[tuple, pa.Table] = {}
+
+
 def load_hub_dataset(data_dir, repo_id, subset="default", split="train", download=True) -> HubDataset:
-    paths = split_files(data_dir, repo_id, subset, split, download=download)
-    return HubDataset(pa.concat_tables([pq.read_table(p) for p in paths]))
+    """A split as a table, read once per process and shared: the SFT mix uses MMLU's and GSM8K's
+    training splits several times, and SmolTalk's is about 2 GB in memory."""
+    key = (str(Path(data_dir).resolve()), repo_id, subset, split)
+    if key not in _TABLES:
+        paths = split_files(data_dir, repo_id, subset, split, download=download)
+        _TABLES[key] = pa.concat_tables([pq.read_table(p) for p in paths])
+    return HubDataset(_TABLES[key])
 
 
 # --- tasks ------------------------------------------------------------------------------------
@@ -134,7 +143,7 @@ class Task:
         raise NotImplementedError
 
     def __len__(self):
-        stop = self.num_examples() if self.stop is None else self.stop
+        stop = self.num_examples() if self.stop is None else min(self.stop, self.num_examples())  # nanochat: no min
         num = (stop - self.start + self.step - 1) // self.step
         assert num >= 0, f"Negative number of examples???: {num}"
         return num
@@ -369,3 +378,31 @@ class HumanEval(Task):
         program = (extract_imports(conversation["messages"][0]["content"]) + "\n\n" + extract_program(completion)
                    + "\n\n" + conversation["test"] + "\n" + f"check({conversation['entry_point']})")
         return execute_code(program).success
+
+
+class UltraFeedback(Task):
+    """Preference pairs: one prompt, a preferred and a dispreferred answer, rated by GPT-4.
+
+    UltraFeedback binarized (the data Zephyr's DPO used): ``train_prefs`` has about
+    61K pairs, ``test_prefs`` 2K. Pairs whose two answers got the same score are
+    dropped, since they say nothing about which is better. Each example is
+    ``{"chosen": conversation, "rejected": conversation}``.
+    """
+
+    def __init__(self, data_dir, split, **kwargs):
+        super().__init__(**kwargs)
+        assert split in ["train_prefs", "test_prefs"], "UltraFeedback split must be train_prefs|test_prefs"
+        ds = load_hub_dataset(data_dir, "HuggingFaceH4/ultrafeedback_binarized", "default", split=split).shuffle(seed=42)
+        chosen, rejected = ds.table["score_chosen"].to_pylist(), ds.table["score_rejected"].to_pylist()
+        self.ds = ds
+        self.rows = [i for i in range(len(ds)) if chosen[int(ds.permutation[i])] > rejected[int(ds.permutation[i])]]
+
+    def num_examples(self):
+        return len(self.rows)
+
+    def get_example(self, index):
+        row = self.ds[self.rows[index]]
+        for side in ("chosen", "rejected"):
+            roles = [m["role"] for m in row[side]]
+            assert roles == ["user", "assistant"], f"expected one user turn and one answer, got {roles}"
+        return {"chosen": {"messages": row["chosen"]}, "rejected": {"messages": row["rejected"]}, "prompt": row["prompt"]}

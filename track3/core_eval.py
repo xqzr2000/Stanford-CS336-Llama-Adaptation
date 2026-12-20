@@ -242,6 +242,9 @@ def main() -> None:
     problems = check_bundle(args.bundle, args.manifest)
     if problems:
         raise RuntimeError("eval bundle differs from the recorded one:\n" + "\n".join(problems))
+    from track3.checkpoint import resolve
+
+    args.checkpoint = str(resolve(args.checkpoint))  # a run's checkpoints/ means its latest
     model, meta = load_model(args.checkpoint, device=info.device, attention_backend=args.attention_backend)
     tok = Track3Tokenizer.load(args.tokenizer)
     D.print0(f"CORE on {args.checkpoint} (step {meta['step']}), {info.world_size} processes")

@@ -415,6 +415,14 @@ The 58 tests run in about 7 seconds on a CPU. The nanochat comparison runs only 
 
 **Next.** Part 4: the training loop around `train_step` (logging, evaluation, checkpoints on a timer, the spike and stall guards) and its Modal job, with notebook section 5.
 
+## December 19, 2026 · Section 4 on Colab: one bug, and a trap that depends on the version
+
+**Observed.** On Colab with a T4, section 4 matched the local run (6.7% discarded on one shard, exact loader resume, 2 processes against 1 within 6.0e-06) until 4.5, which crashed: its data loader made batches on the CPU while the model was on the GPU. Local runs were CPU-only, so they never saw it. Fixed by passing `device=DEVICE`.
+
+**And the gloo trap didn't happen on Colab.** Colab's PyTorch returned the correct average for `reduce_scatter_tensor` with `ReduceOp.AVG`; the pinned PyTorch 2.8 returns the sum. So the trap belongs to particular versions. The helpers' sum-then-divide is right on both, so nothing in the training code changes; the notebook's probe now prints the PyTorch version and says which behaviour it found.
+
+**What we learned.** A notebook that is only ever run on one kind of machine has only been tested on that kind of machine: CPU locally, a T4 on Colab and H100s on Modal will each find different things. And a finding about a library is a finding about one version of it, so it should say which.
+
 ## Entry template
 
 Append a dated entry above this template.

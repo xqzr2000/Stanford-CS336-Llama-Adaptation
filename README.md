@@ -28,7 +28,7 @@ This is a learning and engineering portfolio, not an official reproduction of ei
 | --- | --- | --- | --- |
 | **1. Learn the fundamentals** | 22.7M-parameter Transformer · TinyStories · Colab T4 | **327.68M training tokens; 1.4099 full-split validation loss** (perplexity 4.10) | **Completed** · [results](CS336_Colab/README.md#tinystories) · [model release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/tinystories-v1) |
 | **2. Practice at GPT-2 Small scale** | 124.7M-parameter Llama-style model · FineWeb-Edu · Colab L4 | **10.0B training tokens; 2.984 full-split validation loss** (perplexity 19.8); **31.19% HellaSwag**, against 29.65% for OpenAI's GPT-2 124M; **52.2% SST-5 accuracy** after fine-tuning, the same as GPT-2 124M | **Completed** · [results](CS336_Colab/README.md#fineweb-edu) · releases: [final model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1), [Stage 1 model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1), [SST-5 classifier](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1) |
-| **3. Apply the lessons at a larger scale** | 1.38B-parameter model (depth 24) · 6.93B ClimbMix tokens · 8×H100 on Modal | **DCLM CORE 0.2584**, against **0.256525** for GPT-2 XL (one run; nanochat's runs of this recipe spread 0.251–0.268); 0.6998 validation bits per byte | **Pretraining done** (December 20, 2026); chat model (Phase 6) next · [why](#3-track-3-a-gpt-2-xl-level-model) · [plan](docs/Plan.md) |
+| **3. Apply the lessons at a larger scale** | 1.38B-parameter model (depth 24) · 6.93B ClimbMix tokens · 8×H100 on Modal | **DCLM CORE 0.2584**, against **0.256525** for GPT-2 XL (one run; nanochat's runs of this recipe spread 0.251–0.268); 0.6998 validation bits per byte | **Completed** (December 20, 2026): chat models on Hugging Face, [SFT](https://huggingface.co/xqzr200/Llama-CS336-Track3-1.4B-SFT) (ChatCORE 0.2096, the model of record) and [DPO](https://huggingface.co/xqzr200/Llama-CS336-Track3-1.4B-DPO) (0.2029) · [chat notebook](notebooks/Track3_Chat.ipynb) · [why](#3-track-3-a-gpt-2-xl-level-model) · [plan](docs/Plan.md) |
 
 *Validation losses across Tracks 1 and 2 are not directly comparable: the datasets and tokenizers differ. Track 3's CORE is above GPT-2 XL's by 0.002, well inside the spread between identical runs, so it shows the model reached GPT-2 XL's level, not that it beats GPT-2 XL.*
 
@@ -192,7 +192,7 @@ My plan followed GPT-2's ladder: start with a model small enough to understand l
 | Tokens per parameter | 14 | 80 | 5.0 (9.5 per scaling parameter, the ratio nanochat's recipe sets) |
 | Training compute, ≈ 6 × parameters × tokens | 4.5 × 10¹⁶ FLOPs | 7.5 × 10¹⁸ FLOPs | 5.8 × 10¹⁹ FLOPs |
 | Hardware and training time | Colab T4, about 2.1 h | Colab L4, 73.9 h | 8×H100, 2.46 h |
-| What the text shows | Grammatical children's stories with continuity slips | Fluent educational prose with confident factual errors | — (samples come with the chat model, Phase 6) |
+| What the text shows | Grammatical children's stories with continuity slips | Fluent educational prose with confident factual errors | Fluent, well-organised chat answers with confident factual errors and almost no arithmetic ([transcripts](notebooks/Track3_Chat_Transcripts_2026-12-20.md)) |
 
 **Ability grew with size.** After 41M tokens, the 22.7M model wrote broken sentences ("The red bird flew fast and the green kite.") and drifted between characters. After 328M tokens it wrote grammatical stories with a clear plot, but it still lost track of details. The 124.7M model writes fluent prose about the topics in its educational web data, yet it makes confident errors of fact and logic, and loops under greedy decoding: its logged sample defines a prime number as a number "divisible by more than 10". Each size step changed the kind of mistake, not only how often it happened.
 
@@ -219,7 +219,7 @@ Across the completed experiments, the main skills I wanted to practice—and doc
 - **Reproducibility:** recorded model configurations, tokenizer hashes, dataset manifests, training curves, saved notebook outputs, and checksummed model releases with a script that reproduces their validation losses.
 - **Resource decisions:** using Colab T4/L4 where possible, measuring rather than assuming GPU speed, and planning future cloud spending around explicit stop/go checks.
 
-Distributed training on 8 GPUs, the Muon optimizer and CORE evaluation now have a measured result too: Track 3's pretraining run (December 20, 2026). Its chat model (SFT, DPO, ChatCORE) is still to come, so post-training at that scale is not yet a skill this repository demonstrates.
+Distributed training on 8 GPUs, the Muon optimizer, CORE evaluation and post-training at the 1.4B scale (SFT, DPO and ChatCORE) now have measured results too: Track 3's runs of December 20, 2026, with both chat models released and a notebook that reproduces their answers.
 
 ## 6. Repository guide
 
@@ -263,13 +263,13 @@ For the FineWeb-Edu models, [open the inference comparison notebook in Colab](ht
 
 **Tracks 1 and 2 are complete.** SST-5 fine-tuning was their last experiment, and the three FineWeb-Edu releases (the final model, the Stage 1 model and the SST-5 classifier) each have a CPU check that reproduces their headline number. Small-scale SFT and DPO on the 124.7M model were dropped: post-training belongs with a model large enough for its answers to mean something.
 
-Track 3 restarted on December 19, 2026 ([why](#3-track-3-a-gpt-2-xl-level-model)). Its order of work:
+Track 3 restarted on December 19, 2026 ([why](#3-track-3-a-gpt-2-xl-level-model)) and was completed on December 20, in the order it was planned:
 
-1. **Write and test the code for every phase first:** the data pipeline, the multi-GPU trainer, evaluation and the post-training code, with the runbook, troubleshooting guide and walkthrough notebook. Then build the Modal pipeline behind small, testable milestones, and measure actual throughput and cost before committing to the ~1–1.4B training run.
-2. **Post-train the Track 3 model:** supervised fine-tuning into a small chat model, and DPO or RL only if the results and budget justify it, after a short dry run of that code on a tiny model.
-3. **Evaluate honestly** against GPT-2 XL's CORE reference, report additional model behavior and limitations, and publish both successes and unsuccessful attempts.
+1. **The code for every phase first,** written and tested before any GPU run: the data pipeline, the multi-GPU trainer, evaluation and the post-training code, with the runbook and walkthrough notebook. Then the Modal pipeline behind small, testable milestones: smoke runs, a pilot that measured throughput and cost, and a depth-12 rehearsal, before the 1.4B run.
+2. **The model:** pretraining to CORE 0.2584 against GPT-2 XL's 0.256525, then SFT into a chat model and DPO, compared on ChatCORE. DPO learned its preferences but scored lower, so the SFT model is the one of record.
+3. **Honest reporting:** one run, one score, inside the spread of identical runs; the cancelled first attempt and its fix; the chat models' mistakes in [transcripts](notebooks/Track3_Chat_Transcripts_2026-12-20.md); both models released with their limits stated ([learning log](docs/Learning-Progress.md)).
 
-**After Track 3.** Pretraining a ~1B model from scratch here, then adapting a pretrained model of that size (SmolLM2-1.7B) into [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR), a document-OCR model, makes one journey from random weights to a working application. SmolOCR is postponed until Track 3 is done.
+**After Track 3.** Pretraining a ~1B model from scratch here, then adapting a pretrained model of that size (SmolLM2-1.7B) into [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR), a document-OCR model, makes one journey from random weights to a working application. With Track 3 done, SmolOCR is the next step.
 
 The broader goal is to understand **how a language model is built, trained, evaluated, and operated**, not just to produce a larger checkpoint. This README records the milestones; the notebooks, metrics, and [learning log](docs/Learning-Progress.md) show the work behind them.
 

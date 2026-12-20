@@ -106,11 +106,14 @@ PRESETS = {
                 "config": {"base_checkpoint": f"{RUNS}/rehearsal-d12-gate-off/checkpoints", "compile": True,
                            "device_batch_size": 32, "total_batch_size": 524288, "checkpoint_minutes": 1e9}},
     # Phase 6: SFT of the full run, nanochat's mix, one pass; ChatCORE every 200 steps and at the end.
-    "sft": {"run": "sft-d24", "module": "track3.sft", "calls": [None], "max_usd": 14.0, "reserve_minutes": 5,
+    # December 20: 466 steps took 24 minutes of training, and each call spends about 6 minutes compiling
+    # before the first step, so the original USD 14 (15 minutes) stopped the run at step 277.
+    "sft": {"run": "sft-d24", "module": "track3.sft", "calls": [None], "max_usd": 25.0, "reserve_minutes": 5,
             "config": {"base_checkpoint": f"{RUNS}/full-d24/checkpoints", "compile": True,
                        "device_batch_size": 16, "total_batch_size": 1048576, "checkpoint_minutes": 30}},
-    # Phase 6: DPO of the SFT model on 20,000 UltraFeedback pairs.
-    "dpo": {"run": "dpo-d24", "module": "track3.dpo", "calls": [None], "max_usd": 4.0, "reserve_minutes": 1,
+    # Phase 6: DPO of the SFT model on 20,000 UltraFeedback pairs. December 20: 312 steps in 113 s of
+    # training, about 5 minutes for the call; USD 6 leaves room for start-up and the 7 validations.
+    "dpo": {"run": "dpo-d24", "module": "track3.dpo", "calls": [None], "max_usd": 6.0, "reserve_minutes": 1,
             "config": {"base_checkpoint": f"{RUNS}/sft-d24/checkpoints", "pairs_per_device": 4,
                        "pairs_per_step": 64, "checkpoint_minutes": 1e9}},
 }

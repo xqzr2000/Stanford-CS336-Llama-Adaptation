@@ -258,19 +258,21 @@ Three steps on the node, each a preset of the same launcher ([`track3/modal_trai
 
 1. Phase 5 is finished: `--action status --run full-d24` shows a final checkpoint.
 2. The chat datasets are on the Volume, once, on CPUs: `m run -m track3.modal_data --stage chat-data` (about 1.3 GB into `/vol/chat_data`; every file checked against [`track3/assets/chat_data.json`](../track3/assets/chat_data.json)).
-3. Spending limit: this month's spend so far + USD 20 (Phase 6's cap in the [plan](Plan.md#phases-gates-and-spending-caps)). The caps below add up to more than that: they are ceilings, and the pilot's throughput says how close to them the runs will come. If the projection is over, skip `sft-d12` and score ChatCORE on a subset (below).
+3. Spending limit: this month's spend so far + about USD 35 (December 20 used about USD 32 at the planning rate; the plan's Phase 6 cap of USD 20 was too low because each SFT call compiles for about 6 minutes). Modal's *spend limit* counts charges after credits. The caps below add up to more than that: they are ceilings, and the pilot's throughput says how close to them the runs will come. If the projection is over, skip `sft-d12` and score ChatCORE on a subset (below).
 
 #### The steps
 
 ```bash
 m run --detach -m track3.modal_train --preset sft-d12        # optional: SFT of the depth-12 rehearsal model, cap USD 5
-m run --detach -m track3.modal_train --preset sft            # SFT of full-d24 -> sft-d24, cap USD 14
-m run --detach -m track3.modal_train --preset dpo            # DPO of sft-d24 -> dpo-d24, cap USD 4
-m run -m track3.modal_train --action chatcore --run dpo-d24 --max-per-task 500   # ChatCORE, 500 problems per task
-m run -m track3.modal_train --action export --run dpo-d24    # float16, to /vol/exports/dpo-d24 (CPU, cents)
+m run --detach -m track3.modal_train --preset sft            # SFT of full-d24 -> sft-d24, cap USD 25 (was 14: too short)
+m run --detach -m track3.modal_train --preset dpo            # DPO of sft-d24 -> dpo-d24, cap USD 6
+m run -m track3.modal_train --action chatcore --run sft-d24 --max-per-task 500   # ChatCORE, 500 problems per task
+m run -m track3.modal_train --action chatcore --run dpo-d24 --max-per-task 500   # the same for DPO, in a second terminal
+m run -m track3.modal_train --action export --run sft-d24    # float16, to /vol/exports/sft-d24 (CPU, cents)
+m run -m track3.modal_train --action export --run dpo-d24
 ```
 
-SFT warm-starts the optimizer from the base run, which needs the same 8 processes; it does one pass over nanochat's mix (about 790,000 conversations), with validation every 200 steps and ChatCORE on a subset (every multiple-choice question, 24 GSM8K and HumanEval problems) every 200 steps and at the end. DPO trains on 20,000 UltraFeedback pairs, 64 per step, with validation on 500 held-out pairs every 50 steps. Use `--max-per-task -1` for ChatCORE on every problem: GSM8K's 1,319 answers are generated, so it takes longest. HumanEval runs code the model wrote; [`track3/execution.py`](../track3/execution.py) guards against accidents, not hostile code, so run ChatCORE only in Modal containers and Colab runtimes, never on your own machine.
+SFT warm-starts the optimizer from the base run, which needs the same 8 processes; it does one pass over nanochat's mix (about 790,000 conversations), with validation every 200 steps and ChatCORE on a subset (every multiple-choice question, 24 GSM8K and HumanEval problems) every 200 steps and at the end. DPO trains on 20,000 UltraFeedback pairs, 64 per step, with validation on 500 held-out pairs every 50 steps. `--max-per-task` caps **every** task, the multiple-choice ones included: 500 means 500 ARC, MMLU and GSM8K questions each and all 164 HumanEval problems, about 6 minutes per model. Use `-1` for every problem: GSM8K's 1,319 answers are generated, so it takes longest. The `chatcore` and `export` actions wait for their result with `.remote()`, so keep the terminal open until they print it. HumanEval runs code the model wrote; [`track3/execution.py`](../track3/execution.py) guards against accidents, not hostile code, so run ChatCORE only in Modal containers and Colab runtimes, never on your own machine.
 
 #### Pass or fail
 

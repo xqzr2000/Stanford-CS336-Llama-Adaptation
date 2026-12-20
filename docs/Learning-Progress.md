@@ -584,6 +584,36 @@ Notebook section 5, run locally on the CPU (depth 4, real ClimbMix tokens, 20 st
 
 **Next.** Phase 6: lower Modal's spend limit (charges after credits) to this month's charges plus Phase 6's cap, download the chat data on CPUs, then SFT, DPO, ChatCORE and the float16 export for chatting on Colab.
 
+## December 20, 2026 · Phase 6: SFT, DPO, ChatCORE and the release
+
+**Goal and setup.** Turn `full-d24` (CORE 0.2584) into a chat model: SFT on nanochat's mix (smol-smoltalk, MMLU auxiliary train, GSM8K train; 789,759 conversations, one pass), then DPO on 20,000 UltraFeedback pairs, then ChatCORE on both and a float16 export for a T4. The optional `sft-d12` test was skipped: Phase 2 had run SFT end to end on a tiny model, and a problem on the node would show in the first minutes anyway.
+
+**Observed.**
+
+- **SFT** stopped at its time limit at step 277 of 466 (59%): the preset's USD 14 cap allowed 15 minutes, and the first step took 375 s (compiling, and loading the base model's optimizer state). It saved a checkpoint, and a second call with `--max-usd 18` resumed at step 277 with the schedule where it left off (the first step compiled again, 355 s) and finished one pass. 1,433 s of training in all, about 1.5 s a step, 700,000 tokens/s. Validation fell from 0.4334 bits per byte at step 0 to 0.2994, 0.2744 and **0.2693** at steps 200, 400 and 466, with no spike-guard stop. ChatCORE on its subset (every multiple-choice question, 24 GSM8K and HumanEval problems) rose from 0.208 to 0.213 and 0.231.
+- **DPO** ran 312 steps of 64 pairs in 113 s of training (about 0.35 s a step, β 0.1). Validation on 500 held-out pairs: DPO loss 0.6931 at step 0, as it must be when the policy and the reference are the same model; 0.5964 at step 50; lowest 0.5446 at step 200; **0.5479** at the end, with the chosen answer preferred on **70.6%** of pairs. The gain came in the first 50 steps.
+- **ChatCORE**, 500 problems per task (all 164 for HumanEval), both models in parallel, about 6 minutes each:
+
+| Task | SFT | DPO |
+| --- | --- | --- |
+| ARC-Easy | 60.8% | 60.6% |
+| ARC-Challenge | 47.2% | 45.8% |
+| MMLU | 34.2% | 35.4% |
+| GSM8K | 4.2% (21) | 1.4% (7) |
+| HumanEval | 11.0% (18) | 11.0% (18) |
+| **ChatCORE** | **0.2096** | 0.2029 |
+
+- **Exports:** `model.pt` SHA-256 `d4de2f98…77f6` (SFT) and `7415d116…1ef7` (DPO), 1,384,122,122 parameters each, 2,768,299,869 bytes.
+- **Chat on a T4** ([transcripts](../notebooks/Track3_Chat_Transcripts_2026-12-20.md)): fluent, well-organised answers; Rayleigh scattering and Paris right in outline; confident errors of fact (Rayleigh "German", Leonardo "buried in Paris", Shakespeare "born August 23, 1565"); 3 × 12 − 5 answered as 8 (SFT) and 3 (DPO); a "four-line poem" that runs on; and a typo, "califorinia", answered with an invented state, "Caledonia", capital "Tartarus". DPO answers in bold, numbered lists, and lost track of "he" in a follow-up question that SFT kept.
+
+**Diagnosis and decision.** Both SFT checks pass (loss and validation fell; ChatCORE well above the base model's ≈0). Both DPO checks pass too (validation loss below 0.693, preference accuracy above 50%), but DPO did not improve ChatCORE: with 500 questions per task, gaps of about 3 points are noise, and GSM8K's fall from 21 to 7 correct (about 2.7 standard errors) is the one real difference. A plausible cause, not tested: UltraFeedback's preferred answers are long chat replies, which pull the model away from the short step-by-step style that SFT's GSM8K data taught. **The SFT model is the chat model of record;** DPO is released for comparison.
+
+**The release.** Both models are on Hugging Face under CC BY-NC 4.0 as `xqzr200/Llama-CS336-Track3-1.4B-SFT` and `-DPO`. Their names start with "Llama" because smol-smoltalk includes data written by Llama 3.1 405B, whose licence asks for that ([data licence](Plan.md#data-licence)). Getting the files home took three tries: the Modal Volume's web page won't download files over 16 MiB, and a browser download through a Codespaces forwarded port broke every 5 minutes (`BrokenPipeError`, restarting from zero), so the exports went over in 700 MB pieces and were joined on the Mac, with every hash checked. They were uploaded through Hugging Face's web page. The [chat notebook](../notebooks/Track3_Chat.ipynb) downloads them, checks the hashes and reproduces the December 20 answers word for word.
+
+**What we learned.** A preference score and a task score measure different things: DPO did exactly what its loss asked (prefer UltraFeedback's chosen answers on unseen pairs) and still made the model slightly worse at the tasks ChatCORE measures. Post-training is a choice of what to optimise, and the evaluation decides which model to keep. Also: a cost cap has to include the fixed costs of each call (here about 6 minutes of compiling), not just the steps.
+
+**Next.** Record the billed cost of Phase 6 from Modal's usage page; delete the old smoke, pilot and rehearsal runs from the Volume; then SmolOCR.
+
 ## Entry template
 
 Append a dated entry above this template.

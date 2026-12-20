@@ -1,6 +1,6 @@
 # Track 3 chat transcripts, December 20, 2026
 
-The answers that the two chat models gave on a Colab T4 on December 20, 2026, exactly as printed, before their release. Each answer is one sample: temperature 0.6, top-k 50, seed 42 (the defaults of `track3/chat.py`), at most **256** new tokens, so some stop mid-sentence. The [chat notebook](Track3_Chat.ipynb) now allows 512.
+The answers that the two chat models gave on a Colab T4 on December 20, 2026, exactly as printed, before their release. Each answer is one sample: temperature 0.6, top-k 50, seed 42 (the defaults of `track3/chat.py`), at most **256** new tokens, so some stop mid-sentence. The [chat notebook](Track3_Chat.ipynb) now allows 512; its saved outputs, from the same day, continue these answers word for word past 256 tokens.
 
 - **SFT:** `sft-d24` step 466, released as [`xqzr200/Llama-CS336-Track3-1.4B-SFT`](https://huggingface.co/xqzr200/Llama-CS336-Track3-1.4B-SFT), the chat model of record.
 - **DPO:** `dpo-d24` step 312, DPO of the SFT model, released as [`xqzr200/Llama-CS336-Track3-1.4B-DPO`](https://huggingface.co/xqzr200/Llama-CS336-Track3-1.4B-DPO).
@@ -242,3 +242,29 @@ Romeo and Juliet, the famous dialogue between Romeo, Juliet, and their respectiv
 ```
 
 **Notes.** Both name Shakespeare. The details around it are invented (banishment, "three acts", the year 1550). SFT keeps the conversation's subject but gets the facts wrong ("August 23, 1565" in "the North of England"; Shakespeare was baptised in April 1564 in Stratford-upon-Avon, Warwickshire). DPO loses the thread: it dates the play to 1513 and invents a childhood for Romeo.
+
+## Typed into the notebook's chat box (SFT, one conversation)
+
+Two questions typed during the notebook test on December 20, 2026, with the notebook's settings (at most 512 new tokens). The second has a typo, as typed.
+
+### SFT · where is london
+
+```text
+London is a major city located in the East Midlands region of England. It is the capital of the United Kingdom and is known for its historical landmarks, cultural institutions, and urban landscape. London is home to many famous landmarks such as Buckingham Palace, the Tower of London, the Tower of Edinburgh, and the London Eye.
+
+London is also a hub for international business, commerce, and entertainment, with a vibrant cultural scene and a thriving metropolis. The city is famous for its food, fashion, and entertainment, and is often referred to as the "City of London" due to its rich history and cultural significance.
+
+The city is also known for its diversity, with a wide range of ethnic and cultural communities living and working in London, including the British, French, and German communities. London has a long history of being a major center of trade and commerce, and has played a significant role in shaping the global economy.
+```
+
+### SFT · Which city is the capital of califorinia
+
+```text
+The capital of Caledonia is Tartarus. Caledonia is a sovereign state in southern France and is located on the west coast of the Iberian Peninsula. It is a semi-autonomous region of the European Union, and its capital is Tartarus, which is an autonomous town in the province of Caledonia.
+
+Caledonia is a small, autonomous region that has its own government and laws, and is known for its rich history, culture, and natural beauty. The city of Tartarus is the main commercial and cultural center of Caledonia, and is home to many important institutions, such as the Tartarus University, the Tartarus Museum, and the Caledonian Museum.
+
+Caledonia is also known for its stunning natural beauty, including its picturesque landscapes, beautiful beaches, and unique coastline. The city of Tartarus is a popular tourist destination, and is a major center for trade and commerce in the region.
+```
+
+**Notes.** London is in the south-east of England (its own region, Greater London), not the East Midlands, and there is no Tower of Edinburgh. The misspelled "califorinia" was read as "Caledonia" (an old name for Scotland), and the answer is pure invention: a "sovereign state in southern France… on the west coast of the Iberian Peninsula" with its capital at "Tartarus". The capital of California is Sacramento. One misspelled word was enough to send the model off course.

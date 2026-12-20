@@ -582,7 +582,7 @@ Notebook section 5, run locally on the CPU (depth 4, real ClimbMix tokens, 20 st
 
 **What we learned.** The model has about 0.73B parameters that do the scaling work and 0.60B more in value embeddings, which are cheap lookups. Counting by scaling parameters, the run used 9.5 tokens each, the ratio nanochat's recipe is tuned for; counting every parameter it is 5.0, a quarter of the Chinchilla ratio. For scale, llm.c's GPT-2 XL reproduction trained on 32B tokens; this run reached the same CORE on about a fifth of that.
 
-**Next.** Phase 6: lower the workspace spending limit to this month's spend plus Phase 6's cap, download the chat data on CPUs, then SFT, DPO, ChatCORE and the float16 export for chatting on Colab.
+**Next.** Phase 6: lower Modal's spend limit (charges after credits) to this month's charges plus Phase 6's cap, download the chat data on CPUs, then SFT, DPO, ChatCORE and the float16 export for chatting on Colab.
 
 ## Entry template
 

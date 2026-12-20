@@ -113,6 +113,6 @@ The full-run estimate becomes USD 85–170 (2.2–4.4 h on ClimbMix). The data (
 
 **Measurements.** Median 1.28 s a step, about 818,000 tokens/s, 49% MFU, 54.1 GB per GPU; the log's estimate for the training steps was USD 93.35. CORE **0.2584**, validation 0.6998 bits per byte. Modal's usage page for December: **USD 126.64** used, USD 96.64 after USD 30 of credits, for all of Track 3 so far. Running project total: USD 126.64 of 300 (USD 96.64 paid).
 
-**Issue.** The page shows the workspace budget as USD 1,000, still well above Track 3's limit.
+**Limits.** The billing page has two: a *usage limit* of USD 1,000, set by Modal (credits included), and a *spend limit* that I set, on charges after credits; when charges pass it, every workload in the workspace stops. The spend limit was USD 300, the whole Track 3 budget.
 
-**Decision.** Before Phase 6, set the workspace spending limit to this month's spend plus Phase 6's cap (USD 126.64 + 20, about USD 150), as the [runbook](Runbook.md) says.
+**Decision.** Before Phase 6, lower the spend limit to December's charges so far plus Phase 6's cap: USD 96.64 + about 25, so **USD 125** (SFT 14, DPO 4, plus ChatCORE). It counts charges, not the USD 126.64 total, because the USD 30 credit is already used up.

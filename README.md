@@ -133,6 +133,8 @@ The [SST-5 section of the Colab guide](CS336_Colab/README.md#sst-5-fine-tuning) 
 
 Track 3 is the next step up: write a modern multi-GPU trainer, train a ~1–1.4B-parameter model on one Modal 8×H100 node until it matches GPT-2 XL's DCLM CORE score (**0.256525**, the reference in nanochat's [GPT-2 speedrun](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md)), then fine-tune it into a small chat model. The plan is costed at **USD 180–265**, with a hard limit of **USD 300**, in phases that each have a spending cap and a gate. **Result, December 20, 2026: pretraining reached GPT-2 XL's CORE.** The depth-24 model (1,384,122,122 parameters, 729,810,624 of them counted for scaling) trained on 6,933,184,512 ClimbMix tokens in 6,612 steps of 1,048,576 tokens, in 2.46 hours of training on one 8×H100 node, at a median 1.28 s a step (about 818,000 tokens/s, 49% MFU) and 54 GB per GPU, with no loss spikes. It scored **CORE 0.2584** on all 22 tasks, every example, against GPT-2 XL's 0.256525, and 0.6998 validation bits per byte. That is one run: nanochat's seven runs of this recipe scored 0.251–0.268 (mean 0.257), so the honest reading is "at GPT-2 XL's level". Modal's bill for December, all of Track 3 so far (the data, smoke runs, pilot, rehearsal, a full run cancelled at step 342, and this run), is **USD 126.64**, or USD 96.64 after Modal's USD 30 monthly credit. The cancelled attempt, the fix and the per-task scores are in the [learning log](docs/Learning-Progress.md) and the [Modal journal](docs/cloud-walker-Modal.md).
 
+**Chat with it.** The chat models are on Hugging Face under CC BY-NC 4.0: [`Llama-CS336-Track3-1.4B-SFT`](https://huggingface.co/xqzr200/Llama-CS336-Track3-1.4B-SFT), the model of record (ChatCORE 0.2096), and its DPO version [`Llama-CS336-Track3-1.4B-DPO`](https://huggingface.co/xqzr200/Llama-CS336-Track3-1.4B-DPO) (0.2029). The [chat notebook](notebooks/Track3_Chat.ipynb) runs both on a free Colab T4, and the [transcripts](notebooks/Track3_Chat_Transcripts_2026-12-20.md) show what to expect: fluent answers with confident mistakes. The names start with "Llama" because part of the fine-tuning data was written by Llama 3.1, whose licence asks for that ([data licence](docs/Plan.md#data-licence)).
+
 **Progress, December 19, 2026:** Phase 1 is done. The data pipeline ([`track3/`](track3)) tokenized 220 ClimbMix shards into **11,851,623,260 training tokens** and one validation shard into 54,051,546, on Modal CPUs (190 shards in about 8 minutes for USD 0.85, then 30 more), and every file passed its checks. The tokenizer and the manifest are in [`track3/assets/`](track3/assets): re-tokenizing the validation shard with them reproduces Modal's file byte for byte. No GPU run has started. In Phase 2, the model, optimizer, CORE evaluation and the chat model's generation and ChatCORE match nanochat's exactly; the trainer, SFT, DPO, the float16 export and the Modal launcher are written and tested on CPUs. The pilot (Phase 3) is next.
 
 **Paused, then restarted (December 2026).** On December 6 I paused Track 3 for money and time. GPT-2 XL's score was a learning milestone, not a model I needed. At this budget the result would be a ~1.4B model far weaker than open models of its size: SmolLM2-1.7B, for example, was trained on about a thousand times more tokens than this plan. The money went to [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR) instead.
@@ -235,15 +237,19 @@ Stanford-CS336-Llama-Adaptation/
 │   ├── SST5-Plan.md                     # SST-5 fine-tuning plan: methods, settings, hypotheses
 │   ├── Runbook.md                       # Checks for Track 3's paid training runs
 │   ├── Learning-Progress.md             # Chronological experiments and troubleshooting
-│   └── cloud-walker-Modal.md            # Modal infrastructure and spending lessons
+│   ├── cloud-walker-Modal.md            # Modal infrastructure and spending lessons
+│   └── huggingface/                     # Model cards of the two Track 3 chat models on Hugging Face
 ├── track3/                              # Track 3 code, one package: data pipeline (Phase 1); model, optimizer, loader, checkpoints, trainer, CORE, chat engine, ChatCORE, SFT, DPO, export, Modal launcher (Phase 2)
 │   └── assets/                          # Phase 1 results: the trained tokenizer and the token-file manifest
 ├── tests/                               # CPU tests for track3/
 ├── notebooks/
-│   └── Track3_Walkthrough.ipynb         # Runs each piece of Track 3 at tiny scale on Colab, with explanations
+│   ├── Track3_Walkthrough.ipynb         # Runs each piece of Track 3 at tiny scale on Colab, with explanations
+│   ├── Track3_Chat.ipynb                # Chat with the released Track 3 models on a free Colab T4
+│   └── Track3_Chat_Transcripts_2026-12-20.md   # Both chat models on the same prompts, mistakes marked
 ├── scripts/
 │   ├── verify_release.py                # Download a 124.7M release and reproduce its validation loss on a CPU (--sst5: the classifier's test accuracy)
-│   └── plot_stage2_curves.py            # Redraw the Stage 2 plot from the committed metrics
+│   ├── plot_stage2_curves.py            # Redraw the Stage 2 plot from the committed metrics
+│   └── hf_upload_track3.py              # Check the Track 3 chat-model exports and upload them to Hugging Face
 ├── .devcontainer/                       # Development environment configuration
 ├── pyproject.toml                       # Python project dependencies and tooling
 └── uv.lock                              # Dependency lockfile

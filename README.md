@@ -142,7 +142,7 @@ On December 18, Anthropic [announced](https://www.anthropic.com/news/expanding-s
 - **Data.** The pretraining data is NVIDIA's ClimbMix, which got nanochat to GPT-2's score about 27% sooner than FineWeb-Edu.
 - **Licence.** ClimbMix is licensed CC BY-NC 4.0, so Track 3's weights will be released under that licence, while the code stays MIT ([data licence](docs/Plan.md#data-licence)).
 - **Recipe.** The tokenizer reserves nanochat's chat tokens. The rehearsal tests a per-head attention gate, and three engineering checks from the [research notes](docs/Track3-Research.md) were added.
-- **Code first.** The code for every phase is written and tested before the first GPU run; only the data preparation, on Modal CPUs, runs before that. A full runbook, a troubleshooting guide and a code walkthrough come with it, so the run can be finished without Claude's help if that help stops partway ([plan](docs/Plan.md#working-without-claude)).
+- **Code first.** The code for every phase is written and tested before the first GPU run; only the data preparation, on Modal CPUs, runs before that. A full runbook, a troubleshooting guide and a runnable [walkthrough notebook](notebooks/Track3_Walkthrough.ipynb) come with it, so the run can be finished without Claude's help if that help stops partway ([plan](docs/Plan.md#working-without-claude)).
 
 **The record:** [Track 3 plan](docs/Plan.md), with why GPT-2 XL, how today's small models compare and the cost model · [research notes](docs/Track3-Research.md), outside findings and the decisions on them · [paid-run checklist](docs/Runbook.md) · [Modal infrastructure journal](docs/cloud-walker-Modal.md) · the [learning log](docs/Learning-Progress.md), which shows how the plan was made, why it was paused and why it restarted.
 
@@ -234,6 +234,10 @@ Stanford-CS336-Llama-Adaptation/
 │   ├── Runbook.md                       # Checks for Track 3's paid training runs
 │   ├── Learning-Progress.md             # Chronological experiments and troubleshooting
 │   └── cloud-walker-Modal.md            # Modal infrastructure and spending lessons
+├── track3/                              # Track 3 code, one package: data pipeline (Phase 1), Modal jobs; trainer to come
+├── tests/                               # CPU tests for track3/
+├── notebooks/
+│   └── Track3_Walkthrough.ipynb         # Runs each piece of Track 3 at tiny scale on Colab, with explanations
 ├── scripts/
 │   ├── verify_release.py                # Download a 124.7M release and reproduce its validation loss on a CPU (--sst5: the classifier's test accuracy)
 │   └── plot_stage2_curves.py            # Redraw the Stage 2 plot from the committed metrics
@@ -252,9 +256,11 @@ For the FineWeb-Edu models, [open the inference comparison notebook in Colab](ht
 
 Track 3 restarted on December 19, 2026 ([why](#3-track-3-a-gpt-2-xl-level-model)). Its order of work:
 
-1. **Write and test the code for every phase first:** the data pipeline, the multi-GPU trainer, evaluation and the post-training code, with the runbook, troubleshooting guide and code walkthrough. Then build the Modal pipeline behind small, testable milestones, and measure actual throughput and cost before committing to the ~1–1.4B training run.
+1. **Write and test the code for every phase first:** the data pipeline, the multi-GPU trainer, evaluation and the post-training code, with the runbook, troubleshooting guide and walkthrough notebook. Then build the Modal pipeline behind small, testable milestones, and measure actual throughput and cost before committing to the ~1–1.4B training run.
 2. **Post-train the Track 3 model:** supervised fine-tuning into a small chat model, and DPO or RL only if the results and budget justify it, after a short dry run of that code on a tiny model.
 3. **Evaluate honestly** against GPT-2 XL's CORE reference, report additional model behavior and limitations, and publish both successes and unsuccessful attempts.
+
+**After Track 3.** Pretraining a ~1B model from scratch here, then adapting a pretrained model of that size (SmolLM2-1.7B) into [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR), a document-OCR model, makes one journey from random weights to a working application. SmolOCR is postponed until Track 3 is done.
 
 The broader goal is to understand **how a language model is built, trained, evaluated, and operated**, not just to produce a larger checkpoint. This README records the milestones; the notebooks, metrics, and [learning log](docs/Learning-Progress.md) show the work behind them.
 

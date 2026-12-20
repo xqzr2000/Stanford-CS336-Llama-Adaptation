@@ -64,7 +64,7 @@ Both teach multi-GPU training, a larger data pipeline and the operations of a lo
 | Precision | bf16 compute with FP32 master weights; fp8 later, if the pilot shows it pays | nanochat's leaderboard used fp8 for part of its gain |
 | Context and batch | 2,048 tokens, about 0.5–1M tokens per step | nanochat moved from 0.5M to 1M tokens per step |
 | Tokenizer | A new 32,768-entry byte-level BPE trained on ClimbMix, with nanochat's nine special tokens reserved from the start: `<\|bos\|>`, and start and end tokens for user, assistant, python and output | Track 2's 32,000-entry tokenizer has no chat tokens, and adding them later means resizing the embeddings. Reserving nanochat's set lets Phase 6 render conversations, tool calls included, the way nanochat does. The research notes keep 32,768 over ApexLM's 65,536 |
-| Data | NVIDIA ClimbMix, from `karpathy/climbmix-400b-shuffle`, nanochat's repack of [`nvidia/Nemotron-ClimbMix`](https://huggingface.co/datasets/nvidia/Nemotron-ClimbMix). About 10B tokens tokenized (≈20 GB as `uint16`) | nanochat's largest single speed-up: time to GPT-2 fell from 2 h 46 min to 2 h 1 min, and it needed about 7B tokens at depth 24. The extra tokens leave room for a longer run. Licensed CC BY-NC 4.0 ([Data licence](#data-licence)) |
+| Data | NVIDIA ClimbMix, from `karpathy/climbmix-400b-shuffle`, nanochat's repack of [`nvidia/Nemotron-ClimbMix`](https://huggingface.co/datasets/nvidia/Nemotron-ClimbMix). 190 training shards tokenized, about 10.3B tokens (≈20.5 GB as `uint16`), plus nanochat's validation shard, `shard_06542` | nanochat's largest single speed-up: time to GPT-2 fell from 2 h 46 min to 2 h 1 min, and it needed about 7B tokens at depth 24. The extra tokens leave room for a longer run. Licensed CC BY-NC 4.0 ([Data licence](#data-licence)) |
 | Evaluation | CORE (the DCLM suite, GPT-2 XL = 0.2565), validation bits per byte on ClimbMix, HellaSwag, and bits per byte on Track 2's FineWeb-Edu validation windows | Bits per byte doesn't depend on the tokenizer, but it does depend on the text. Measuring on Track 2's FineWeb-Edu windows keeps the two tracks comparable now that the training data differs |
 | Chat | SFT on conversation data such as SmolTalk, with the loss only on assistant tokens. DPO, or RL on GSM8K, optional | Chat evaluation: ARC, MMLU, GSM8K |
 
@@ -86,7 +86,7 @@ Each phase has a spending cap and a gate: the next phase starts only when the ga
 | Phase | What | Where | Gate to move on | Cap (USD) |
 | --- | --- | --- | --- | ---: |
 | 0. Setup | Modal workspace, budget alerts, Volume, image | Modal | Workspace budget limit set below the next phase's cap, and never above the USD 300 total | 0 |
-| 1. Data | Train the tokenizer on ClimbMix; tokenize about 10B tokens into the Volume with a manifest and checksums | Modal CPUs | Manifest checks pass; token count and bytes per token recorded; the special tokens encode to their reserved IDs | 10 |
+| 1. Data | Train the tokenizer on ClimbMix; tokenize 190 training shards (about 10.3B tokens) and the validation shard into the Volume, with a manifest and checksums | Modal CPUs | Manifest checks pass; token count and bytes per token recorded; the special tokens encode to their reserved IDs | 10 |
 | 2. Code | **All of Phases 2–6's code**, written and tested before any GPU run: model with the head-gate switch, Muon + AdamW, DDP, a deterministic data loader sharded by rank, resumable checkpoints written atomically, the spike and stall guards, CORE and bits-per-byte evaluation, and the Phase 6 SFT and DPO code | Codespaces, CPU tests, Colab | Tests pass, including a causality test (changing later tokens must not change earlier outputs) and an interrupted-write test for checkpoints. Two CPU processes (DDP with the gloo backend) give the same losses as one process with gradient accumulation. A small model trains on Colab | 0 |
 | 3. Pilot | 8×H100: a 10-minute smoke run at depth 12, then about 200 steps at the target depth; save and resume across function calls | Modal | Measured tokens/s, MFU and memory; steady throughput close to the expected number, with no recompiles; the projected full-run cost fits the Phase 5 cap | 30 |
 | 4. Rehearsal | Two complete runs at depth 12, the whole schedule, ending with their CORE scores: head gate off, then on, at equal cost | Modal 8×H100 | Loss curve and CORE in line with nanochat's small models; the schedule and learning rates behave as planned. The gate is kept only if it wins after the decay | 35 |
@@ -117,9 +117,16 @@ I write this project with Claude's help. From Anthropic's next Opus model, [that
 - **Code first.** Phase 1's data code is written, tested and run first, on Modal CPUs within the monthly credit, so the tokenized data is saved early. Phase 2 then writes and tests the code for every later phase, Phase 6 included, before the first GPU run, so a block can't leave the code half-written.
 - **A full runbook.** Each phase's pull request fills in its [runbook](Runbook.md) section with the exact commands, the expected output, and the numbers that mean pass or fail.
 - **A troubleshooting guide.** What to do for loss spikes, NaNs, running out of memory, stalls, slow throughput and failed resumes, with the place in the code where each fix goes. It arrives with the trainer's pull request.
-- **A code walkthrough.** A learning document that explains each piece of the trainer (Muon, DDP, the schedule, CORE evaluation) well enough for me to change it myself.
+- **A walkthrough notebook.** A Colab notebook, [`notebooks/Track3_Walkthrough.ipynb`](../notebooks/Track3_Walkthrough.ipynb), that runs each piece of Track 3 at tiny scale on a T4 and explains it: the tokenizer and data, the model, Muon, the data loader, a short training run, CORE on a few tasks, and SFT. It replaces the markdown code walkthrough planned on December 19. Each phase's pull request adds its section, so the notebook always matches the code that exists.
 
-The work arrives as one pull request per phase, starting with this plan update.
+### How the code is organised
+
+- **One package.** All Track 3 code lives once, in the `track3/` Python package, with its tests in `tests/`. The Modal jobs and the notebook both import it, so the notebook runs exactly the code Modal runs. Tracks 1 and 2 kept their code inside their notebooks; Track 3 can't, because it runs as ordinary Python files across 8 GPUs.
+- **One pull request per phase.** Claude writes each phase's code, tests, notebook section and runbook section. I review the pull request, run the notebook section on Colab, and ask about anything unclear before merging.
+
+## After Track 3: SmolOCR
+
+Track 3 wasn't planned as the first half of anything, but it makes one. After pretraining a ~1B model from random weights here, the next step is [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR): adapting a pretrained model of about the same size, SmolLM2-1.7B, into a document-OCR model. SmolOCR is postponed until Track 3 is done, and none of its work happens in this repository.
 
 ## Course work and adaptations
 

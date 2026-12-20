@@ -15,7 +15,8 @@ What it does, step by step:
 * **Train.** Each step logs the loss, tokens per second, MFU (the share of the GPUs'
   peak bfloat16 FLOP/s the model's own arithmetic used) and an estimated cost, to
   ``metrics.jsonl`` and the console.
-* **Evaluate.** Validation bits per byte every ``eval_every`` steps and at the end.
+* **Evaluate.** Validation bits per byte every ``eval_every`` steps and at the end; CORE
+  (track3/core_eval.py) at the end and, optionally, every ``core_every`` steps on a subset.
 * **Checkpoint** every ``checkpoint_minutes``, at milestones, when stopping, and at the end.
 * **Stop cleanly** at ``max_steps``, at ``time_limit_minutes`` (a cost cap, and room
   before Modal's 24-hour limit), or when a file named ``STOP`` appears in ``out_dir``:
@@ -56,6 +57,7 @@ from track3 import distributed as D
 from track3.atomic import read_json, write_json_atomic
 from track3.attention import check_backends
 from track3.config import TrainConfig
+from track3.core_eval import check_bundle, evaluate_core, load_tasks
 from track3.data import PackedLoader, TokenFiles
 from track3.evaluate import bits_per_byte
 from track3.model import build_model, config_for_depth
@@ -178,7 +180,14 @@ def run(cfg: TrainConfig) -> dict:
                                 scalar_lr=cfg.scalar_lr * s, weight_decay=weight_decay)
     accum = grad_accum_steps(plan.total_batch_size, cfg.device_batch_size, cfg.sequence_len, world)
     files = TokenFiles.from_manifest(cfg.data_dir, "train")
-    token_bytes = torch.tensor(Track3Tokenizer.load(cfg.tokenizer_dir).token_byte_lengths(), device=device)
+    tokenizer = Track3Tokenizer.load(cfg.tokenizer_dir)
+    token_bytes = torch.tensor(tokenizer.token_byte_lengths(), device=device)
+    core_tasks = None
+    if cfg.core_bundle:  # check now, not hours from now at the end of the run
+        problems = check_bundle(cfg.core_bundle)
+        if problems:
+            raise RuntimeError("eval bundle differs from the recorded one:\n" + "\n".join(problems))
+        core_tasks = load_tasks(cfg.core_bundle)
     flops_per_step = model.flops_per_token() * plan.total_batch_size
     counts = model.param_counts()
 
@@ -213,6 +222,12 @@ def run(cfg: TrainConfig) -> dict:
         # mode alone means torch.compile's guards never see it change.
         return bits_per_byte(model, iter(val), steps, token_bytes)
 
+    def core(at: int, max_per_task: int) -> dict:
+        res = evaluate_core(model, tokenizer, core_tasks, device, max_per_task)
+        log({"step": at, "core": res["core"], "core_max_per_task": max_per_task, "core_centered": res["centered"]})
+        D.print0(f"step {at:6d} | CORE {res['core']:.4f} ({'all' if max_per_task < 0 else max_per_task} examples per task)")
+        return res
+
     def log(record: dict) -> None:
         if main:
             with open(metrics_path, "a") as f:
@@ -234,6 +249,9 @@ def run(cfg: TrainConfig) -> dict:
             bpb = evaluate()
             log({"step": step, "val_bpb": bpb})
             D.print0(f"step {step:6d} | validation {bpb:.4f} bits per byte")
+            watchdog.ping()
+        if core_tasks is not None and cfg.core_every > 0 and step % cfg.core_every == 0 and step > 0:
+            core(step, cfg.core_max_per_task)
             watchdog.ping()
 
         if step == cfg.debug_nan_step and not loop["poisoned"]:
@@ -304,8 +322,14 @@ def run(cfg: TrainConfig) -> dict:
     bpb = None if stop_reason.startswith("spike guard") else evaluate()
     if bpb is not None:
         log({"step": step, "val_bpb": bpb})
+    core_res = None
+    if core_tasks is not None and bpb is not None:
+        core_res = core(step, cfg.core_final_max_per_task)
     summary = {"run": cfg.run, "step": step, "num_iterations": num_iterations, "finished": finished,
-               "stop_reason": stop_reason, "val_bpb": bpb, "rollbacks": loop["rollbacks"],
+               "stop_reason": stop_reason, "val_bpb": bpb,
+               "core": None if core_res is None else core_res["core"],
+               "core_max_per_task": None if core_res is None else core_res["max_per_task"],
+               "core_results": None if core_res is None else core_res["results"], "rollbacks": loop["rollbacks"],
                "train_seconds": loop["train_seconds"], "wall_seconds_this_call": time.time() - started,
                "cost_usd_estimate": loop["train_seconds"] / 3600 * cfg.usd_per_hour,  # training steps only
                "tokens": step * plan.total_batch_size, "plan": plan.to_dict(), "params": counts,

@@ -57,6 +57,11 @@ class TrainConfig:
     checkpoint_minutes: float = 30
     keep_checkpoints: int = 1
     milestones: list[int] = field(default_factory=list)
+    # CORE (track3/core_eval.py); off unless core_bundle names an eval_bundle directory
+    core_bundle: str = ""
+    core_every: int = -1  # also every this many steps, on a subset; -1 = only at the end
+    core_max_per_task: int = 500  # examples per task for those (nanochat's default)
+    core_final_max_per_task: int = -1  # at the end: -1 = every example, as nanochat's leaderboard
     # guards
     spike_factor: float = 3.0
     spike_patience: int = 3

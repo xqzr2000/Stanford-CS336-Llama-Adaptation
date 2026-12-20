@@ -8,6 +8,9 @@ procedure and the numbers that mean pass or fail):
 ``--stage`` is one of: download, tokenizer, tokenize, manifest, all. A stage
 skips work that is already done, so re-running after a failure is safe.
 
+``--stage eval-bundle`` (separate from ``all``) puts nanochat's CORE tasks on the
+Volume at ``/vol/eval_bundle`` and checks every file CORE reads.
+
 The whole pipeline runs inside one small Modal function (``pipeline``), which
 calls the others. With ``--detach``, it keeps going after your terminal closes;
 follow it with ``m app logs <app ID>``.
@@ -20,7 +23,7 @@ from __future__ import annotations
 
 import modal
 
-from track3 import climbmix, pipeline as steps
+from track3 import climbmix, core_bundle, pipeline as steps
 
 APP_NAME = "cs336-track3-data"
 VOLUME_NAME = "cs336-track3"
@@ -28,6 +31,7 @@ VOL = "/vol"
 RAW = f"{VOL}/climbmix/raw"
 TOKENIZER = f"{VOL}/climbmix/tokenizer"
 TOKENS = f"{VOL}/climbmix/tokens"
+EVAL = VOL  # the CORE tasks go to /vol/eval_bundle
 
 # Phase 1 defaults (docs/Plan.md): 220 training shards, about 11.9B tokens at
 # ~54M tokens per shard (190 at first; 30 more added on December 19, 2026); the
@@ -83,6 +87,14 @@ def manifest(train_indices: list[int], val_index: int) -> dict:
     return {"summary": steps.summarize(m), "problems": problems}
 
 
+@app.function(**common, cpu=2.0, memory=2048, timeout=30 * 60)
+def eval_bundle() -> list[str]:
+    """nanochat's CORE tasks onto the Volume, checked file by file (track3/core_bundle.py)."""
+    bundle = core_bundle.download_bundle(EVAL)
+    volume.commit()
+    return sorted(p.name for p in bundle.iterdir())
+
+
 @app.function(**common, cpu=0.25, memory=512, timeout=6 * 60 * 60)
 def pipeline(stage: str, train_shards: int, tokenizer_shards: int, max_chars: int, doc_cap: int) -> None:
     train = list(range(train_shards))
@@ -126,6 +138,9 @@ def main(
     max_chars: int = MAX_CHARS,
     doc_cap: int = DOC_CAP,
 ):
+    if stage == "eval-bundle":  # Phase 2 part 5: CORE's tasks, about 170 MB; not part of "all"
+        print("eval bundle on the Volume, all files checked:", eval_bundle.remote())
+        return
     if stage not in ("download", "tokenizer", "tokenize", "manifest", "all"):
         raise SystemExit(f"unknown stage {stage!r}")
     if not 0 < tokenizer_shards <= train_shards < climbmix.VAL_SHARD:

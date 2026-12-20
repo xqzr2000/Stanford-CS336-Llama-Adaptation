@@ -8,6 +8,8 @@ dependencies = [
     "numpy>=2.2,<3",
     "pyarrow>=21,<23",
     "tokenizers>=0.21,<1",
+    "pyyaml>=6,<7",  # CORE's task list (track3/core_eval.py)
+    "jinja2>=3.1,<4",  # CORE's prompt templates, as nanochat writes them
 ]
 
 [project.optional-dependencies]

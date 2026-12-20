@@ -85,3 +85,11 @@ The full-run estimate becomes USD 85–170 (2.2–4.4 h on ClimbMix). The data (
 
 **Decision.** Keep the raw shards on the Volume: re-tokenizing costs well under a dollar, downloading again costs time. Nothing in Phase 1 needs repeating.
 
+## December 19, 2026 · 30 more shards
+
+**Why.** A quick simulation suggested the data loader would discard about 23% of tokens when packing rows, leaving too little margin over depth 24's 6.93B. The real loader later measured 11.4% ([learning log](Learning-Progress.md)), so this was margin rather than need.
+
+**What ran.** Three separate stages with `--train-shards 220`, not `--stage all`, which would have retrained the tokenizer and redone every token file. Download (`ap-ClaPgkUtZEVaRL3bCoFrBX`): shards 190–219, 30 × about 92 MB, 191 skipped. Tokenize (`ap-bwUrsql5H26TjgFjDjNxIB`): 30 shards at 16–28 s each, 191 skipped. Manifest (`ap-Zcy7743jODSS182a6bgC8e`): all 221 files re-checked, all checks passed.
+
+**Measurements.** 220 training files, 11,851,623,260 tokens (23.70 GB); 20.3 GB of raw shards on the Volume. The billed cost of these three runs is to be read from the usage page; the estimate was under USD 0.30.
+

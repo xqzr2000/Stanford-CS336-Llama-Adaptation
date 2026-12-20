@@ -36,7 +36,7 @@ m volume get <volume> <path> -                         # read a small file, e.g.
 
 Turns ClimbMix into token files on the Modal Volume `cs336-track3`, on CPUs only. Code: [`track3/modal_data.py`](../track3/modal_data.py), which wraps the four steps in [`track3/pipeline.py`](../track3/pipeline.py). To see each step at small scale first, run section 1 of the [walkthrough notebook](../notebooks/Track3_Walkthrough.ipynb).
 
-**What it does.** Downloads training shards 0–189 and the validation shard 6542 from the pinned revision of `karpathy/climbmix-400b-shuffle`, checking each against Hugging Face's SHA-256. Trains the 32,768-entry tokenizer on the first 2B characters of shards 0–11, then tokenizes all 191 shards into `uint16` files, then writes `manifest.json` and verifies every file against it.
+**What it does.** Downloads training shards 0–219 (0–189 until December 19, 2026) and the validation shard 6542 from the pinned revision of `karpathy/climbmix-400b-shuffle`, checking each against Hugging Face's SHA-256. Trains the 32,768-entry tokenizer on the first 2B characters of shards 0–11, then tokenizes all 191 shards into `uint16` files, then writes `manifest.json` and verifies every file against it.
 
 **Expected time and cost.** About 15–45 minutes, an estimate until it has run. About USD 1–3 of CPU time, inside the Starter plan's monthly credit. The cap is USD 10.
 
@@ -61,12 +61,12 @@ m app logs ap-APP_ID                                               # follow prog
 The whole pipeline runs inside one small Modal function, so it keeps going after Codespaces closes. The log prints one line per stage:
 
 ```text
-[download] 191 shards, 17.6 GB on the Volume
+[download] 221 shards, 20.3 GB on the Volume
 [tokenizer] trained on 12 shards in ... s; special IDs 32759..32767
-[tokenize] 20/191 shards done (last: shard_00xxx.bin, 54,0xx,xxx tokens)
+[tokenize] 20/221 shards done (last: shard_00xxx.bin, 54,0xx,xxx tokens)
 ...
 [manifest]
-train: 190 files, ~10,270,000,000 tokens (~20.5 GB), ~16,300,000 documents, ~4.7 bytes per token
+train: 220 files, ~11,850,000,000 tokens (~23.7 GB), ~18,600,000 documents, ~4.7 bytes per token
 val: 1 files, ~54,000,000 tokens (0.11 GB), 84,992 documents, ~4.7 bytes per token
 [manifest] all checks passed; tokens/manifest.json written
 ```
@@ -77,9 +77,9 @@ Each stage skips work that is already done. To repeat one stage, add `--stage do
 
 | Check | Pass | Where to look |
 | --- | --- | --- |
-| Downloads | 191 shards, each 91–93 MB, 17.5–17.7 GB in all | `[download]` line; `m volume ls cs336-track3 climbmix/raw` |
+| Downloads | 221 shards, each 91–93 MB, about 20.3 GB in all | `[download]` line; `m volume ls cs336-track3 climbmix/raw` |
 | Tokenizer | 32,768 entries; special IDs 32,759–32,767; `check_problems` empty | `m volume get cs336-track3 climbmix/tokenizer/training.json -` |
-| Training tokens | 10.0–10.6B in 190 files (about 54M per shard) | `[manifest]` lines |
+| Training tokens | 11.6–12.1B in 220 files (about 54M per shard) | `[manifest]` lines |
 | Validation tokens | 53–55M from `shard_06542.parquet`, 84,992 documents | `[manifest]` lines |
 | Bytes per token | 4.6–5.0 for both splits. Local runs with tokenizers trained on 100–200M characters gave 4.66–4.70 | `[manifest]` lines |
 | Manifest | `all checks passed`; `climbmix/tokens/manifest.json` exists and `manifest.failed.json` doesn't | `m volume ls cs336-track3 climbmix/tokens` |
@@ -109,6 +109,18 @@ Passed every check. App `ap-zRtcmIOc0Rsj44VnDHKwCV`, about 8 minutes from launch
 | Validation tokens | 54,051,546, 84,992 documents |
 | Bytes per token | 4.6859 train, 4.6711 validation |
 | Tokenizing | 18–37 s per shard on 4 cores |
+
+### Extension, December 19, 2026: 30 more shards
+
+To leave margin over the tokens the loader discards when packing rows, shards 190–219 were added with three stages, so the tokenizer and the existing token files stayed as they were:
+
+```bash
+m run -m track3.modal_data --stage download --train-shards 220   # ap-ClaPgkUtZEVaRL3bCoFrBX: 30 downloaded, 191 skipped
+m run -m track3.modal_data --stage tokenize --train-shards 220   # ap-bwUrsql5H26TjgFjDjNxIB: 30 tokenized, 191 skipped
+m run -m track3.modal_data --stage manifest --train-shards 220   # ap-Zcy7743jODSS182a6bgC8e: all checks passed
+```
+
+Result: **11,851,623,260 training tokens** in 220 files (23.70 GB), 18,613,248 documents, 4.6861 bytes per token. The first 190 files' entries are identical to the first run's manifest, and the validation file is unchanged.
 
 ### Record
 

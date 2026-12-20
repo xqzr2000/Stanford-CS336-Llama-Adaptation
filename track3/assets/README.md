@@ -15,6 +15,12 @@ Also here, for Phase 2's CORE evaluation:
 | --- | --- |
 | `core_bundle.json` | The size and SHA-256 of each of the 23 files CORE reads from nanochat's eval bundle (the task list, the chance baselines and 21 task files). The bundle itself is downloaded at run time, not committed; `track3.core_bundle.check_bundle` compares it with this record |
 
+For Phase 2's chat code:
+
+| File | What it is |
+| --- | --- |
+| `chat_data.json` | The nine dataset splits SFT and ChatCORE read (SmolTalk, MMLU, GSM8K, ARC, HumanEval): Hugging Face's parquet export at a fixed revision, each file's size and SHA-256, and the dataset's licence. The files are downloaded at run time, not committed |
+
 Load the tokenizer with:
 
 ```python

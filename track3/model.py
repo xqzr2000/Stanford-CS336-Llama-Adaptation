@@ -33,7 +33,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from track3.attention import causal_attention
+from track3.attention import cached_attention, causal_attention
 
 VE_GATE_CHANNELS = 12  # value-embedding gates read the first 12 channels of x, as in nanochat
 SMEAR_GATE_CHANNELS = 24
@@ -145,7 +145,7 @@ class CausalSelfAttention(nn.Module):
         self.ve_gate = Linear(VE_GATE_CHANNELS, config.n_kv_head) if has_value_embedding(layer_idx, config.n_layer) else None
         self.head_gate = Linear(config.n_embd, config.n_head) if config.head_gate else None
 
-    def forward(self, x, ve, cos_sin, window: int, backend: str):
+    def forward(self, x, ve, cos_sin, window: int, backend: str, kv_cache=None):
         B, T, _ = x.shape
         q = self.c_q(x).view(B, T, self.n_head, self.head_dim)
         k = self.c_k(x).view(B, T, self.n_kv_head, self.head_dim)
@@ -161,7 +161,12 @@ class CausalSelfAttention(nn.Module):
         q, k = apply_rotary(q, cos, sin), apply_rotary(k, cos, sin)
         q, k = norm(q) * QK_SCALE, norm(k) * QK_SCALE
 
-        y = causal_attention(q, k, v, window=window, backend=backend)  # (B, T, n_head, head_dim)
+        if kv_cache is None:
+            y = causal_attention(q, k, v, window=window, backend=backend)  # (B, T, n_head, head_dim)
+        else:  # generating: attend over the cache too, and add these keys and values to it
+            y = cached_attention(q, k, v, kv_cache, self.layer_idx, window, backend)
+            if self.layer_idx == kv_cache.n_layers - 1:
+                kv_cache.advance(T)
 
         # Optional per-head output gate: each head's output scaled by 2*sigmoid(w . x),
         # which is exactly 1 at initialisation (zero weights), so a gated model starts
@@ -188,8 +193,8 @@ class Block(nn.Module):
         self.attn = CausalSelfAttention(config, layer_idx)
         self.mlp = MLP(config)
 
-    def forward(self, x, ve, cos_sin, window, backend):
-        x = x + self.attn(norm(x), ve, cos_sin, window, backend)
+    def forward(self, x, ve, cos_sin, window, backend, kv_cache=None):
+        x = x + self.attn(norm(x), ve, cos_sin, window, backend, kv_cache)
         return x + self.mlp(norm(x))
 
 
@@ -274,23 +279,36 @@ class GPT(nn.Module):
 
     # --- forward ---------------------------------------------------------------------------------
 
-    def forward(self, idx: torch.Tensor, targets: torch.Tensor | None = None, loss_reduction: str = "mean"):
+    def forward(self, idx: torch.Tensor, targets: torch.Tensor | None = None, loss_reduction: str = "mean",
+                kv_cache=None):
         """Logits for every position, or the cross-entropy loss if ``targets`` is given.
 
         ``targets`` equal to -1 are ignored (the SFT loss uses this for non-assistant tokens).
+        With ``kv_cache`` (track3/attention.py), ``idx`` continues the cached tokens: the
+        engine (track3/engine.py) feeds the prompt once, then one token at a time.
         """
         cfg = self.config
         B, T = idx.shape
-        if T > self.rotary_len:
-            raise ValueError(f"sequence of {T} tokens exceeds the RoPE table ({self.rotary_len})")
+        T0 = 0 if kv_cache is None else kv_cache.get_pos()
+        if T0 + T > self.rotary_len:
+            raise ValueError(f"sequence of {T0 + T} tokens exceeds the RoPE table ({self.rotary_len})")
         dtype = cfg.dtype
-        cos_sin = self.cos[:, :T].to(dtype), self.sin[:, :T].to(dtype)
+        cos_sin = self.cos[:, T0 : T0 + T].to(dtype), self.sin[:, T0 : T0 + T].to(dtype)
 
         x = norm(self.wte(idx).to(dtype))
         # Smear: add a gated share of the previous token's embedding (cheap bigram information).
+        # With a cache, the previous token of the first new position is the cache's last one.
+        prev = None
+        if kv_cache is not None:
+            prev, kv_cache.prev_embedding = kv_cache.prev_embedding, x[:, -1:, :]
+        first = x[:, :1]
+        if prev is not None:  # nanochat skips this when a prompt arrives in several chunks; we don't
+            first = first + self.smear_lambda.to(dtype) * torch.sigmoid(self.smear_gate(first[..., :SMEAR_GATE_CHANNELS])) * prev
         if T > 1:
             gate = self.smear_lambda.to(dtype) * torch.sigmoid(self.smear_gate(x[:, 1:, :SMEAR_GATE_CHANNELS]))
-            x = torch.cat([x[:, :1], x[:, 1:] + gate * x[:, :-1]], dim=1)
+            x = torch.cat([first, x[:, 1:] + gate * x[:, :-1]], dim=1)
+        else:
+            x = first
 
         x0 = x
         backout_layer = cfg.n_layer // 2
@@ -298,7 +316,7 @@ class GPT(nn.Module):
         for i, block in enumerate(self.blocks):
             x = self.resid_lambdas[i].to(dtype) * x + self.x0_lambdas[i].to(dtype) * x0
             ve = self.value_embeds[str(i)](idx).to(dtype) if str(i) in self.value_embeds else None
-            x = block(x, ve, cos_sin, self.windows[i], self.attention_backend)
+            x = block(x, ve, cos_sin, self.windows[i], self.attention_backend, kv_cache)
             if i == backout_layer:
                 x_backout = x
         x = norm(x - self.backout_lambda.to(dtype) * x_backout)
@@ -308,6 +326,10 @@ class GPT(nn.Module):
         if targets is None:
             return logits
         return F.cross_entropy(logits.reshape(-1, logits.size(-1)), targets.reshape(-1), ignore_index=-1, reduction=loss_reduction)
+
+    def get_device(self):
+        """Where the weights are (nanochat's name, so its engine and evaluation code can drive this model)."""
+        return self.wte.weight.device
 
     @torch.inference_mode()
     def generate(self, tokens: list[int], max_tokens: int, temperature: float = 1.0, top_k: int | None = None, seed: int = 42):

@@ -86,3 +86,84 @@ def check_backends(device="cuda", dtype=torch.bfloat16, T: int = 1024, windows=(
         b = causal_attention(q, k, v, w, backend="fa3").float()
         out[w] = (a - b).abs().max().item()
     return out
+
+
+# --- inference with a KV cache ----------------------------------------------------------------
+
+class KVCache:
+    """Keys and values of the tokens seen so far, for generating one token at a time.
+
+    nanochat's ``KVCache`` (``nanochat/engine.py``): tensors in FlashAttention's
+    (B, T, H, D) layout, one position counter for the whole batch, and the previous
+    token's embedding for the smear (``prev_embedding``), set by the model.
+    """
+
+    def __init__(self, batch_size, num_heads, seq_len, head_dim, num_layers, device, dtype):
+        self.batch_size, self.max_seq_len, self.n_layers = batch_size, seq_len, num_layers
+        self.n_heads, self.head_dim = num_heads, head_dim
+        self.k_cache = torch.zeros(num_layers, batch_size, seq_len, num_heads, head_dim, device=device, dtype=dtype)
+        self.v_cache = torch.zeros(num_layers, batch_size, seq_len, num_heads, head_dim, device=device, dtype=dtype)
+        self.cache_seqlens = torch.zeros(batch_size, dtype=torch.int32, device=device)
+        self.prev_embedding = None
+
+    def reset(self):
+        self.cache_seqlens.zero_()
+        self.prev_embedding = None
+
+    def get_pos(self) -> int:
+        return int(self.cache_seqlens[0].item())
+
+    def get_layer_cache(self, layer_idx):
+        return self.k_cache[layer_idx], self.v_cache[layer_idx]
+
+    def advance(self, num_tokens):
+        self.cache_seqlens += num_tokens
+
+    def prefill(self, other: "KVCache"):
+        """Copy a batch-1 cache into every row of this one (one prompt, several samples)."""
+        assert self.get_pos() == 0, "Cannot prefill a non-empty KV cache"
+        assert self.n_layers == other.n_layers and self.n_heads == other.n_heads and self.head_dim == other.head_dim
+        assert self.max_seq_len >= other.max_seq_len
+        pos = other.get_pos()
+        self.k_cache[:, :, :pos] = other.k_cache[:, :, :pos]
+        self.v_cache[:, :, :pos] = other.v_cache[:, :, :pos]
+        self.cache_seqlens.fill_(pos)
+        if other.prev_embedding is not None:
+            self.prev_embedding = other.prev_embedding.expand(self.batch_size, -1, -1).clone()
+
+
+def _sdpa_cached(q, k, v, window):
+    """q is (B, H, Tq, D), k and v (B, H, Tk, D), the queries being the last Tq positions."""
+    Tq, Tk = q.size(2), k.size(2)
+    gqa = q.size(1) != k.size(1)
+    if window >= Tq and Tq == Tk:
+        return F.scaled_dot_product_attention(q, k, v, is_causal=True, enable_gqa=gqa)
+    if Tq == 1:
+        if window < Tk:
+            start = max(0, Tk - (window + 1))
+            k, v = k[:, :, start:], v[:, :, start:]
+        return F.scaled_dot_product_attention(q, k, v, is_causal=False, enable_gqa=gqa)
+    row = (Tk - Tq) + torch.arange(Tq, device=q.device).unsqueeze(1)
+    col = torch.arange(Tk, device=q.device).unsqueeze(0)
+    mask = (col <= row) & ((row - col) <= window)
+    return F.scaled_dot_product_attention(q, k, v, attn_mask=mask, enable_gqa=gqa)
+
+
+def cached_attention(q, k, v, cache: KVCache, layer_idx: int, window: int, backend: str = "sdpa") -> torch.Tensor:
+    """Attention for new tokens over the cache plus themselves; writes k and v into the cache.
+
+    q is (B, T_new, H, D), k and v (B, T_new, H_kv, D). The same window convention as
+    ``causal_attention``. nanochat's ``flash_attn_with_kvcache`` and its SDPA fallback.
+    """
+    k_cache, v_cache = cache.get_layer_cache(layer_idx)
+    if backend == "fa3":
+        return _fa3().flash_attn_with_kvcache(q, k_cache, v_cache, k=k, v=v, cache_seqlens=cache.cache_seqlens,
+                                             causal=True, window_size=(window, 0))
+    if backend != "sdpa":
+        raise ValueError(f"unknown attention backend {backend!r}; choose from {BACKENDS}")
+    T_new, pos = q.size(1), cache.get_pos()
+    k_cache[:, pos : pos + T_new] = k
+    v_cache[:, pos : pos + T_new] = v
+    y = _sdpa_cached(q.transpose(1, 2), k_cache[:, : pos + T_new].transpose(1, 2),
+                     v_cache[:, : pos + T_new].transpose(1, 2), window)
+    return y.transpose(1, 2)

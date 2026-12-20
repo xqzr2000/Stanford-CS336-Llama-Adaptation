@@ -489,6 +489,32 @@ Notebook section 5, run locally on the CPU (depth 4, real ClimbMix tokens, 20 st
 
 **Next.** Part 6, the SFT and DPO code.
 
+## December 19, 2026 · Part 5 on Colab, and Phase 2 part 6a: the chat model's engine and ChatCORE
+
+**Part 5 on Colab (T4, commit `fd2a1c5`).** All 37 code cells ran. Section 6 downloaded the recorded bundle (26,060,410 bytes, `90a7c19e…`), all files checked; the tiny model scored CORE 0.011 on 8 tasks × 100 examples in 12 s, at chance. Section 5's resume check again found GPU rounding, not the resume (first difference at step 11).
+
+**Part 6a goal.** Everything SFT, DPO and chatting need apart from the training itself, as nanochat does it: conversations as tokens with the SFT mask ([`track3/conversation.py`](../track3/conversation.py)), the chat datasets ([`track3/chat_tasks.py`](../track3/chat_tasks.py)), a KV cache and nanochat's engine with the calculator ([`track3/engine.py`](../track3/engine.py)), the HumanEval sandbox ([`track3/execution.py`](../track3/execution.py)) and ChatCORE ([`track3/chat_eval.py`](../track3/chat_eval.py)). Choices made today: SFT and DPO (DPO is ours; nanochat has RL instead), nanochat's SFT mix, the calculator tool, ChatCORE with all five tasks.
+
+**Observed (CPU).**
+
+| Check | Result |
+| --- | --- |
+| Datasets, against nanochat's task classes | Identical conversations from SmolTalk (test), MMLU (auxiliary_train and test), GSM8K, ARC-Easy and HumanEval |
+| Rendering, against nanochat's methods | Identical token IDs and masks, and identical completion prompts |
+| KV cache | Logits equal to the full forward pass (within 1e-6), with short windows, the head gate, and a prompt in two chunks |
+| Engine, against nanochat's engine driving our model | Identical tokens, greedy and sampled, 3 samples per GSM8K prompt |
+| Engine against the cache-free `generate` | Identical greedy tokens |
+| Calculator | Runs and masks its output; refuses powers and anything but arithmetic or `.count` |
+| Categorical eval, against nanochat's | Identical accuracy on 48 ARC-Easy questions |
+| ChatCORE from a checkpoint, 1 process against 2 | Identical results |
+| Downloads | Pinned files checked by SHA-256; a changed file is refused and nothing half-written stays |
+
+**One difference from nanochat, on purpose.** When a prompt reaches the cache in more than one chunk, nanochat's smear (which mixes the previous token's embedding into the next one) skips the first token of each later chunk, so its logits drift from the full forward pass (3.7e-3 in our test). nanochat's engine never feeds a prompt in chunks, so it never shows; ours carries the previous token over, and the test above checks it. For the engine's one-chunk prefill the two agree exactly.
+
+**What we learned.** A KV cache makes generation about 7 times faster here (200 tokens, a 37M model on a CPU), and it has to reproduce every part of the forward pass that looks backwards: attention, the sliding windows, and the smear.
+
+**Next.** Part 6b: the SFT trainer, DPO, the FP16 export, and the Modal presets for Phase 6.
+
 ## Entry template
 
 Append a dated entry above this template.

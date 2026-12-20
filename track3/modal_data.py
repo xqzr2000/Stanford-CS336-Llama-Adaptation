@@ -9,7 +9,8 @@ procedure and the numbers that mean pass or fail):
 skips work that is already done, so re-running after a failure is safe.
 
 ``--stage eval-bundle`` (separate from ``all``) puts nanochat's CORE tasks on the
-Volume at ``/vol/eval_bundle`` and checks every file CORE reads.
+Volume at ``/vol/eval_bundle`` and checks every file CORE reads; ``--stage
+chat-data`` puts the chat datasets at ``/vol/chat_data`` (track3/chat_tasks.py).
 
 The whole pipeline runs inside one small Modal function (``pipeline``), which
 calls the others. With ``--detach``, it keeps going after your terminal closes;
@@ -23,7 +24,7 @@ from __future__ import annotations
 
 import modal
 
-from track3 import climbmix, core_bundle, pipeline as steps
+from track3 import chat_tasks, climbmix, core_bundle, pipeline as steps
 
 APP_NAME = "cs336-track3-data"
 VOLUME_NAME = "cs336-track3"
@@ -32,6 +33,7 @@ RAW = f"{VOL}/climbmix/raw"
 TOKENIZER = f"{VOL}/climbmix/tokenizer"
 TOKENS = f"{VOL}/climbmix/tokens"
 EVAL = VOL  # the CORE tasks go to /vol/eval_bundle
+CHAT = f"{VOL}/chat_data"  # SFT's mix and ChatCORE's tests (track3/chat_tasks.py)
 
 # Phase 1 defaults (docs/Plan.md): 220 training shards, about 11.9B tokens at
 # ~54M tokens per shard (190 at first; 30 more added on December 19, 2026); the
@@ -95,6 +97,17 @@ def eval_bundle() -> list[str]:
     return sorted(p.name for p in bundle.iterdir())
 
 
+@app.function(**common, cpu=2.0, memory=4096, timeout=60 * 60)
+def chat_data() -> dict:
+    """The chat datasets onto the Volume (about 1.4 GB), every file checked by SHA-256."""
+    paths = chat_tasks.download_all(CHAT)
+    problems = chat_tasks.check_chat_data(CHAT)
+    volume.commit()
+    if problems:
+        raise RuntimeError("chat data differs from track3/assets/chat_data.json:\n" + "\n".join(problems))
+    return {"files": len(paths), "bytes": sum(p.stat().st_size for p in paths)}
+
+
 @app.function(**common, cpu=0.25, memory=512, timeout=6 * 60 * 60)
 def pipeline(stage: str, train_shards: int, tokenizer_shards: int, max_chars: int, doc_cap: int) -> None:
     train = list(range(train_shards))
@@ -138,6 +151,9 @@ def main(
     max_chars: int = MAX_CHARS,
     doc_cap: int = DOC_CAP,
 ):
+    if stage == "chat-data":  # Phase 2 part 6: SFT's mix and ChatCORE's tests; not part of "all"
+        print("chat datasets on the Volume, all files checked:", chat_data.remote())
+        return
     if stage == "eval-bundle":  # Phase 2 part 5: CORE's tasks, a 26 MB zip; not part of "all"
         print("eval bundle on the Volume, all files checked:", eval_bundle.remote())
         return

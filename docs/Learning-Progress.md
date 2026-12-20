@@ -565,6 +565,25 @@ Notebook section 5, run locally on the CPU (depth 4, real ClimbMix tokens, 20 st
 
 **What we learned.** A library's behaviour changed under us twice between nanochat's version and ours; pinning the version that matches the pinned kernel would have avoided both. The trainer's check-first design made each a one-minute failure instead of a crash mid-run.
 
+## December 20, 2026 · Phases 4 and 5: the rehearsal and the full run
+
+**Goal and setup.** Phase 4: one rehearsal at depth 12, head gate off (the gate-on A/B was dropped). Phase 5, at commit `0bfef89` (the launch fix, PR #42): `--preset full --max-usd 150`, run `full-d24`, depth 24, 6,612 steps of 1,048,576 tokens. The question: does nanochat's recipe, written again in `track3/`, reach GPT-2 XL's CORE of 0.256525 on ClimbMix?
+
+**Observed.** The rehearsal finished its schedule with CORE 0.137 and 0.845 validation bits per byte. The first full run was cancelled at step 342, about 8 minutes in, when the Codespace that launched it was stopped ([Modal journal](cloud-walker-Modal.md)). The second (`ap-dr2ZOF7LBvaqDhtuEhbgJe`) ran the whole schedule: 6,933,184,512 tokens, 8,844 s of training (9,829 s for the call, with compile, checkpoints and CORE), a median step of 1.28 s, about 818,000 tokens/s, 49% MFU, 54.1 GB peak per GPU, 14.4% of tokens discarded by the packing loader, no rollbacks. Validation bits per byte fell from 0.979 at step 250 to 0.7106 at step 5,750 and **0.6998** at the end. About one step in 40 took 1.6–2.3 s instead of 1.28; together they cost under 1% of the run.
+
+| Result | Value |
+| --- | --- |
+| CORE, all 22 tasks, every example | **0.2584** (GPT-2 XL: 0.256525) |
+| Strongest tasks (accuracy) | PIQA 0.744, ARC-Easy 0.685, Winograd 0.678, HellaSwag 0.566 |
+| At or below their chance baseline | BoolQ 0.547 (centered −0.19), CommonsenseQA 0.206, `bigbench_repeat_copy_logic` 0 of 32 |
+| Modal, December, all of Track 3 | USD 126.64 billed, USD 96.64 after the USD 30 credit |
+
+**Diagnosis.** The target is met by 0.002. nanochat's seven runs of the same recipe on ClimbMix scored 0.251–0.268 (mean 0.257), so this run sits inside that spread, slightly above its mean: it reproduces the recipe's result, and the claim it supports is "GPT-2 XL's level", not "better than GPT-2 XL". Losing the cancelled run cost about USD 10 and led to the `spawn` launch, 15-minute checkpoints and a detach test that proved a run survives the Codespace stopping.
+
+**What we learned.** The model has about 0.73B parameters that do the scaling work and 0.60B more in value embeddings, which are cheap lookups. Counting by scaling parameters, the run used 9.5 tokens each, the ratio nanochat's recipe is tuned for; counting every parameter it is 5.0, a quarter of the Chinchilla ratio. For scale, llm.c's GPT-2 XL reproduction trained on 32B tokens; this run reached the same CORE on about a fifth of that.
+
+**Next.** Phase 6: lower the workspace spending limit to this month's spend plus Phase 6's cap, download the chat data on CPUs, then SFT, DPO, ChatCORE and the float16 export for chatting on Colab.
+
 ## Entry template
 
 Append a dated entry above this template.

@@ -551,6 +551,14 @@ Notebook section 5, run locally on the CPU (depth 4, real ClimbMix tokens, 20 st
 
 **Next.** Phase 2 is complete. Then Phase 3, the pilot: the first paid GPU run, following the Runbook.
 
+## December 20, 2026 · Phase 3, smoke run 1: stopped by the kernel hub's trust check
+
+**Observed.** App `ap-9owwyE7jOblYmW2bS8EBVT`, commit `369c021`. The image built in about 80 s and 8 × H100 80GB came up; then every process stopped at the FlashAttention-3 check, before the model was built: `kernels` 0.19.3 refuses kernels from publishers the Hugging Face Hub hasn't marked trusted (`varunneal/flash-attention-3`, nanochat's kernel), unless told otherwise. About a minute of GPU time.
+
+**Fix.** Trust exactly that repository, at the pinned commit (`trust_remote_code=[FA3_REPO]`), nothing else; a test checks the call. Also bound each process's GPU when joining the NCCL group, which silences NCCL's "device unknown" warning and the hang it warns about.
+
+**What we learned.** A library's safety default changed under us between nanochat's version and ours; the trainer's check-first design made it a one-minute failure instead of a crash mid-run.
+
 ## Entry template
 
 Append a dated entry above this template.

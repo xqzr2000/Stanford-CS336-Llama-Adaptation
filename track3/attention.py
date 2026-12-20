@@ -66,7 +66,9 @@ def _fa3():
         raise RuntimeError("the fa3 backend needs a Hopper GPU (H100 or H200); use backend='sdpa'")
     from kernels import get_kernel  # installed in the Modal GPU image only
 
-    return get_kernel(FA3_REPO, revision=FA3_REVISION).flash_attn_interface
+    # kernels >= 0.19 refuses kernels from publishers the Hub hasn't marked trusted unless told
+    # otherwise; trust exactly this repository, at the pinned commit, and nothing else.
+    return get_kernel(FA3_REPO, revision=FA3_REVISION, trust_remote_code=[FA3_REPO]).flash_attn_interface
 
 
 def check_backends(device="cuda", dtype=torch.bfloat16, T: int = 1024, windows=(1024, 255, 64), seed: int = 0) -> dict:

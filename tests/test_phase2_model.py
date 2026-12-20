@@ -206,3 +206,24 @@ def test_same_outputs_as_nanochat():
     idx = torch.randint(0, V, (2, 64))
     with torch.no_grad():
         assert torch.equal(ref(idx), ours(idx))
+
+
+def test_fa3_is_loaded_pinned_and_trusted_by_name_only(monkeypatch):
+    """The kernel hub's trust check (kernels >= 0.19) must be passed for this one repository only."""
+    import sys
+    import types
+
+    from track3 import attention
+
+    calls = []
+    fake = types.ModuleType("kernels")
+    fake.get_kernel = lambda repo, **kw: calls.append((repo, kw)) or types.SimpleNamespace(flash_attn_interface="fa3")
+    monkeypatch.setitem(sys.modules, "kernels", fake)
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "get_device_capability", lambda *a: (9, 0))
+    attention._fa3.cache_clear()
+    try:
+        assert attention._fa3() == "fa3"
+    finally:
+        attention._fa3.cache_clear()
+    assert calls == [(attention.FA3_REPO, {"revision": attention.FA3_REVISION, "trust_remote_code": [attention.FA3_REPO]})]

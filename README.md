@@ -1,6 +1,6 @@
 # Stanford CS336 Llama Adaptation
 
-**Learning to train language models from scratch, in two completed tracks on Colab: a 22.7M-parameter Transformer on TinyStories, then a 124.7M-parameter Llama-style model on 10B FineWeb-Edu tokens, evaluated on HellaSwag and fine-tuned on SST-5. A third, GPT-2 XL-level track on Modal restarted in December 2026: planned in full, with its code being written before any GPU run.**
+**Learning to train language models from scratch, in two completed tracks on Colab: a 22.7M-parameter Transformer on TinyStories, then a 124.7M-parameter Llama-style model on 10B FineWeb-Edu tokens, evaluated on HellaSwag and fine-tuned on SST-5. A third track on Modal then trained a 1.38B-parameter model from random weights to GPT-2 XL's CORE score and fine-tuned it into a small chat model, released on Hugging Face (December 2026).**
 
 This repository documents my hands-on study of [Stanford CS336: Language Modeling from Scratch](https://cs336.stanford.edu/) and [CMU 11-711: Advanced NLP](https://cmu-l3.github.io/anlp-fall2025/). Rather than only reading about tokenizers, Transformers, and optimization, I wanted to implement the pieces, train real models, examine their outputs, and learn what breaks when an experiment grows.
 
@@ -11,13 +11,13 @@ The work is organized in three tracks:
 flowchart TD
     A["<b>Learn</b> — 22.7M parameters on TinyStories"]
     B["<b>Practice</b> — 124.7M parameters on FineWeb-Edu"]
-    C["<b>Challenge · In progress</b> — ~1–1.4B parameters targeting GPT-2 XL's benchmark performance"]
+    C["<b>Challenge</b> — 1.38B parameters at GPT-2 XL's CORE score, then a chat model"]
 
     A --> B --> C
 
     style A fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
     style B fill:#e3f2fd,stroke:#1976d2,color:#0d47a1
-    style C fill:#fff3e0,stroke:#f57c00,color:#e65100,stroke-dasharray:5 5
+    style C fill:#fff3e0,stroke:#f57c00,color:#e65100
 ```
 
 This is a learning and engineering portfolio, not an official reproduction of either course or of OpenAI's original GPT-2 training run.
@@ -47,6 +47,8 @@ uv run --extra cpu python scripts/verify_release.py    # or: pip install torch n
 To generate text with both released models and OpenAI's GPT-2 124M side by side, [open the inference comparison notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb), set `SOURCE = 'github'` and run all. On Colab's T4, the GPU its free tier offers, the tests take about 26 minutes.
 
 The training itself is recorded in the notebooks, with their saved outputs, and in metrics logged every 10 steps. [`scripts/plot_stage2_curves.py`](scripts/plot_stage2_curves.py) redraws the Stage 2 plot from those committed metrics.
+
+For Track 3, [open the chat notebook in Colab](https://colab.research.google.com/github/xqzr2000/Stanford-CS336-Llama-Adaptation/blob/main/notebooks/Track3_Chat.ipynb) and run all on a T4: it downloads both chat models from Hugging Face, checks each `model.pt` against its SHA-256 and, with the same seed, gives the same answers as the [December 20 transcripts](notebooks/Track3_Chat_Transcripts_2026-12-20.md).
 
 ## 1. Starting small: build and train a 22.7M Transformer
 
@@ -131,11 +133,11 @@ The [SST-5 section of the Colab guide](CS336_Colab/README.md#sst-5-fine-tuning) 
 
 ## 3. Track 3: a GPT-2 XL-level model
 
-Track 3 is the next step up: write a modern multi-GPU trainer, train a ~1–1.4B-parameter model on one Modal 8×H100 node until it matches GPT-2 XL's DCLM CORE score (**0.256525**, the reference in nanochat's [GPT-2 speedrun](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md)), then fine-tune it into a small chat model. The plan is costed at **USD 180–265**, with a hard limit of **USD 300**, in phases that each have a spending cap and a gate. **Result, December 20, 2026: pretraining reached GPT-2 XL's CORE.** The depth-24 model (1,384,122,122 parameters, 729,810,624 of them counted for scaling) trained on 6,933,184,512 ClimbMix tokens in 6,612 steps of 1,048,576 tokens, in 2.46 hours of training on one 8×H100 node, at a median 1.28 s a step (about 818,000 tokens/s, 49% MFU) and 54 GB per GPU, with no loss spikes. It scored **CORE 0.2584** on all 22 tasks, every example, against GPT-2 XL's 0.256525, and 0.6998 validation bits per byte. That is one run: nanochat's seven runs of this recipe scored 0.251–0.268 (mean 0.257), so the honest reading is "at GPT-2 XL's level". Modal's bill for December, all of Track 3 so far (the data, smoke runs, pilot, rehearsal, a full run cancelled at step 342, and this run), is **USD 126.64**, or USD 96.64 after Modal's USD 30 monthly credit. The chat models (Phase 6) added USD 29.46, so **all of Track 3 cost USD 156.10** (USD 126.10 paid), against a USD 300 limit. The cancelled attempt, the fix and the per-task scores are in the [learning log](docs/Learning-Progress.md) and the [Modal journal](docs/cloud-walker-Modal.md).
+Track 3 was the step up: write a modern multi-GPU trainer, train a ~1–1.4B-parameter model on one Modal 8×H100 node until it matches GPT-2 XL's DCLM CORE score (**0.256525**, the reference in nanochat's [GPT-2 speedrun](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md)), then fine-tune it into a small chat model. It was planned at **USD 180–265**, with a hard limit of **USD 300**, in phases that each had a spending cap and a gate. **Result, December 20, 2026: pretraining reached GPT-2 XL's CORE.** The depth-24 model (1,384,122,122 parameters, 729,810,624 of them counted for scaling) trained on 6,933,184,512 ClimbMix tokens in 6,612 steps of 1,048,576 tokens, in 2.46 hours of training on one 8×H100 node, at a median 1.28 s a step (about 818,000 tokens/s, 49% MFU) and 54 GB per GPU, with no loss spikes. It scored **CORE 0.2584** on all 22 tasks, every example, against GPT-2 XL's 0.256525, and 0.6998 validation bits per byte. That is one run: nanochat's seven runs of this recipe scored 0.251–0.268 (mean 0.257), so the honest reading is "at GPT-2 XL's level". Modal's bill for December, all of Track 3 so far (the data, smoke runs, pilot, rehearsal, a full run cancelled at step 342, and this run), is **USD 126.64**, or USD 96.64 after Modal's USD 30 monthly credit. The chat models (Phase 6) added USD 29.46, so **all of Track 3 cost USD 156.10** (USD 126.10 paid), against a USD 300 limit. The cancelled attempt, the fix and the per-task scores are in the [learning log](docs/Learning-Progress.md) and the [Modal journal](docs/cloud-walker-Modal.md).
 
 **Chat with it.** The chat models are on Hugging Face under CC BY-NC 4.0: [`Llama-CS336-Track3-1.4B-SFT`](https://huggingface.co/xqzr200/Llama-CS336-Track3-1.4B-SFT), the model of record (ChatCORE 0.2096), and its DPO version [`Llama-CS336-Track3-1.4B-DPO`](https://huggingface.co/xqzr200/Llama-CS336-Track3-1.4B-DPO) (0.2029). The [chat notebook](notebooks/Track3_Chat.ipynb) runs both on a free Colab T4, and the [transcripts](notebooks/Track3_Chat_Transcripts_2026-12-20.md) show what to expect: fluent answers with confident mistakes. The names start with "Llama" because part of the fine-tuning data was written by Llama 3.1, whose licence asks for that ([data licence](docs/Plan.md#data-licence)).
 
-**Progress, December 19, 2026:** Phase 1 is done. The data pipeline ([`track3/`](track3)) tokenized 220 ClimbMix shards into **11,851,623,260 training tokens** and one validation shard into 54,051,546, on Modal CPUs (190 shards in about 8 minutes for USD 0.85, then 30 more), and every file passed its checks. The tokenizer and the manifest are in [`track3/assets/`](track3/assets): re-tokenizing the validation shard with them reproduces Modal's file byte for byte. No GPU run has started. In Phase 2, the model, optimizer, CORE evaluation and the chat model's generation and ChatCORE match nanochat's exactly; the trainer, SFT, DPO, the float16 export and the Modal launcher are written and tested on CPUs. The pilot (Phase 3) is next.
+**Before the GPU runs, December 19, 2026:** Phase 1 was done. The data pipeline ([`track3/`](track3)) tokenized 220 ClimbMix shards into **11,851,623,260 training tokens** and one validation shard into 54,051,546, on Modal CPUs (190 shards in about 8 minutes for USD 0.85, then 30 more), and every file passed its checks. The tokenizer and the manifest are in [`track3/assets/`](track3/assets): re-tokenizing the validation shard with them reproduces Modal's file byte for byte. No GPU run has started. In Phase 2, the model, optimizer, CORE evaluation and the chat model's generation and ChatCORE match nanochat's exactly; the trainer, SFT, DPO, the float16 export and the Modal launcher are written and tested on CPUs. The pilot (Phase 3) is next.
 
 **Paused, then restarted (December 2026).** On December 6 I paused Track 3 for money and time. GPT-2 XL's score was a learning milestone, not a model I needed. At this budget the result would be a ~1.4B model far weaker than open models of its size: SmolLM2-1.7B, for example, was trained on about a thousand times more tokens than this plan. The money went to [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR) instead.
 
@@ -144,9 +146,9 @@ On December 18, Anthropic [announced](https://www.anthropic.com/news/expanding-s
 **What the restart changed:**
 
 - **Data.** The pretraining data is NVIDIA's ClimbMix, which got nanochat to GPT-2's score about 27% sooner than FineWeb-Edu.
-- **Licence.** ClimbMix is licensed CC BY-NC 4.0, so Track 3's weights will be released under that licence, while the code stays MIT ([data licence](docs/Plan.md#data-licence)).
-- **Recipe.** The tokenizer reserves nanochat's chat tokens. The rehearsal tests a per-head attention gate, and three engineering checks from the [research notes](docs/Track3-Research.md) were added.
-- **Code first.** The code for every phase is written and tested before the first GPU run; only the data preparation, on Modal CPUs, runs before that. A full runbook, a troubleshooting guide and a runnable [walkthrough notebook](notebooks/Track3_Walkthrough.ipynb) come with it, so the run can be finished without Claude's help if that help stops partway ([plan](docs/Plan.md#working-without-claude)).
+- **Licence.** ClimbMix is licensed CC BY-NC 4.0, so Track 3's weights are released under that licence, while the code stays MIT ([data licence](docs/Plan.md#data-licence)).
+- **Recipe.** The tokenizer reserves nanochat's chat tokens, and three engineering checks from the [research notes](docs/Track3-Research.md) were added. A per-head attention gate was to be tested in the rehearsal; that A/B was dropped before the full run, so the gate stayed off.
+- **Code first.** The code for every phase was written and tested before the first GPU run; only the data preparation, on Modal CPUs, ran before that. A full runbook, a troubleshooting guide and a runnable [walkthrough notebook](notebooks/Track3_Walkthrough.ipynb) come with it, so the run can be finished without Claude's help if that help stops partway ([plan](docs/Plan.md#working-without-claude)).
 
 **The record:** [Track 3 plan](docs/Plan.md), with why GPT-2 XL, how today's small models compare and the cost model · [research notes](docs/Track3-Research.md), outside findings and the decisions on them · [paid-run checklist](docs/Runbook.md) · [Modal infrastructure journal](docs/cloud-walker-Modal.md) · the [learning log](docs/Learning-Progress.md), which shows how the plan was made, why it was paused and why it restarted.
 
@@ -177,7 +179,7 @@ with more than 20 tokens per parameter when overtraining a small model on purpos
 
 - **Track 1** trained on 327.68M tokens (40,000 steps × 32 sequences × 256 tokens), about 14 per parameter, short of the ~454M the rule gives for 22.7M parameters.
 - **Track 2** used the rule to place Stage 1: 20 × 124.7M ≈ 2.49B, so the stable learning rate ran for 2.5B tokens before the Stage 1 decay branch (3.0B in all, 24 per parameter). Stage 2 then overtrained on purpose to 10.0B tokens, 80 per parameter.
-- **Track 3's** classic version would follow the rule: about 30B tokens for a GPT-2 XL-sized model, close to llm.c's 32B. The plan instead follows nanochat's modern recipe, which reaches GPT-2 XL's CORE score on ClimbMix with ~7–10B tokens, about 8–10 per parameter ([Plan](docs/Plan.md)).
+- **Track 3's** classic version would follow the rule: about 30B tokens for a GPT-2 XL-sized model, close to llm.c's 32B. It followed nanochat's modern recipe instead, and reached GPT-2 XL's CORE score on 6.93B ClimbMix tokens: 9.5 per parameter that does the scaling work, 5.0 counting the value embeddings too ([Plan](docs/Plan.md)).
 
 So 20 is a starting point, not a law: it is the compute-optimal ratio for Hoffmann et al.'s recipe and data, and it says nothing about the cost of running the model afterwards. That is why today's small models go far past it: SmolLM2-1.7B was trained on about 6,500 tokens per parameter.
 
@@ -198,12 +200,12 @@ My plan followed GPT-2's ladder: start with a model small enough to understand l
 
 **Within each size, ability grew with tokens.** Eight times more tokens took Track 1's full-split validation loss from 1.6544 to 1.4099. In Track 2, going from 3.0B to 10.0B tokens took it from 3.126 to 2.984, HellaSwag from 28.62% to 31.19% and the factual probes from 67% to 73% ([checkpoint comparison](#checkpoint-comparison)). The learning-rate decay did much of that work, so the token count is not the only variable. Track 2's 80 tokens per parameter is four times the Chinchilla ratio, and the loss was still falling: training past compute-optimal kept buying a better 124.7M model, as it does for today's small models.
 
-**Compute grew faster than ability.** From 22.7M to 124.7M parameters, the training compute grew about 170 times, but the training time only 35 times, because the L4 is faster than the T4. The step from 124.7M to ~1.4B is only about 6–11 times more compute again, because the plan uses fewer tokens per parameter, but it no longer fits the hardware I had:
+**Compute grew faster than ability.** From 22.7M to 124.7M parameters, the training compute grew about 170 times, but the training time only 35 times, because the L4 is faster than the T4. The step from 124.7M to 1.38B took only about 8 times more compute again (5.8 × 10¹⁹ FLOPs), because Track 3 used fewer tokens per parameter, but it no longer fit the hardware I had:
 
 - **Memory.** AdamW with FP32 weights, gradients and optimizer state needs about 16 bytes per parameter: about 22 GB for 1.4B parameters, nearly all of an L4's 24 GB before any activations.
-- **Time.** At Track 2's measured L4 speed (about 29 TFLOP/s), the run would take roughly 400–800 hours, or 40–80 of my 10-hour Colab sessions.
+- **Time.** At Track 2's measured L4 speed (about 29 TFLOP/s), the run would have taken about 560 hours, or 56 of my 10-hour Colab sessions. On 8×H100 it took 2.46 hours.
 
-That is why Track 3 needs a rented 8×H100 node, and why I had to think twice before spending money on it ([why I paused it, then restarted it](#3-track-3-a-gpt-2-xl-level-model)).
+That is why Track 3 needed a rented 8×H100 node, and why I had to think twice before spending money on it ([why I paused it, then restarted it](#3-track-3-a-gpt-2-xl-level-model)).
 
 ### What the journey taught me
 
@@ -217,7 +219,7 @@ Across the completed experiments, the main skills I wanted to practice—and doc
 - **Experimental design:** controlled learning-rate sweeps, held-out validation, saved metrics, model sampling, and comparisons across training budgets, including a HellaSwag evaluation checked against an outside model (OpenAI's GPT-2 124M), and a fine-tuning comparison (zero-shot, linear probe, LoRA, full fine-tuning) with settings chosen on a dev split, 3 seeds, and test results read only for the chosen settings.
 - **Training systems:** mixed precision, gradient accumulation, GPU memory and throughput probes, reusable token caches, and resumable checkpoints.
 - **Reproducibility:** recorded model configurations, tokenizer hashes, dataset manifests, training curves, saved notebook outputs, and checksummed model releases with a script that reproduces their validation losses.
-- **Resource decisions:** using Colab T4/L4 where possible, measuring rather than assuming GPU speed, and planning future cloud spending around explicit stop/go checks.
+- **Resource decisions:** using Colab T4/L4 where possible, measuring rather than assuming GPU speed, and planning cloud spending around explicit stop/go checks: Track 3 cost USD 156.10 against a USD 300 limit.
 
 Distributed training on 8 GPUs, the Muon optimizer, CORE evaluation and post-training at the 1.4B scale (SFT, DPO and ChatCORE) now have measured results too: Track 3's runs of December 20, 2026, with both chat models released and a notebook that reproduces their answers.
 
@@ -284,4 +286,4 @@ The broader goal is to understand **how a language model is built, trained, eval
 
 This is an independent educational adaptation. The course names and third-party projects are credited as sources of learning and technical reference, not as endorsements of these experiments.
 
-**License:** the code and the model weights released so far (Tracks 1 and 2) are under the [MIT License](LICENSE). The FineWeb-Edu models are trained on [FineWeb-Edu](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu), which is released under the [ODC-By 1.0 license](https://opendatacommons.org/licenses/by/1-0/) and is also subject to [CommonCrawl's Terms of Use](https://commoncrawl.org/terms-of-use). Track 3's weights, once released, will be under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), the licence of their training data, NVIDIA's [ClimbMix](https://huggingface.co/datasets/nvidia/Nemotron-ClimbMix) ([why](docs/Plan.md#data-licence)).
+**License:** the code and the model weights of Tracks 1 and 2 are under the [MIT License](LICENSE). The FineWeb-Edu models are trained on [FineWeb-Edu](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu), which is released under the [ODC-By 1.0 license](https://opendatacommons.org/licenses/by/1-0/) and is also subject to [CommonCrawl's Terms of Use](https://commoncrawl.org/terms-of-use). Track 3's chat models are released under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), the licence of their training data, NVIDIA's [ClimbMix](https://huggingface.co/datasets/nvidia/Nemotron-ClimbMix) ([why](docs/Plan.md#data-licence)).

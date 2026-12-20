@@ -4,9 +4,11 @@ Train a GPT-2 XL-class language model from random weights on one Modal 8×H100 n
 
 This is Track 3. Tracks 1 and 2 (TinyStories and the 124M FineWeb-Edu model) run on Colab, and so does SST-5 fine-tuning of the 124M model ([plan](SST5-Plan.md)). Post-training happens only here, in Phase 6: small-scale SFT and DPO on the 124M model were dropped on December 4, 2026, because what they would teach is mostly specific to that model.
 
-**Status: restarted on December 19, 2026, before any Track 3 code or paid run.** Track 3 was paused on December 6 for money and time, with its budget going to [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR). On December 18, Anthropic [announced](https://www.anthropic.com/news/expanding-safeguards-ai-research) that, starting with its next Opus model, Claude will block requests about LLM pretraining data, tokenizers, model architectures, optimizers and scaling, at all model sizes. Track 3 is exactly that work, and I build it with Claude's help, so I postponed SmolOCR and moved its money here: **USD 300 for the whole plan**, Phases 0–6, each still behind its spending cap and gate. The [README](../README.md#3-track-3-a-gpt-2-xl-level-model) and the [learning log](Learning-Progress.md) record both decisions.
+**Status: completed on December 20, 2026.** Pretraining reached **CORE 0.2584** against the 0.2565 target (one run, inside the 0.251–0.268 spread of nanochat's), and the chat models are released on Hugging Face: the SFT model of record ([`Llama-CS336-Track3-1.4B-SFT`](https://huggingface.co/xqzr200/Llama-CS336-Track3-1.4B-SFT), ChatCORE 0.2096) and its DPO version (0.2029). **Total: USD 156.10**, under the USD 180–265 expected. Where the work departed from this plan: only the gate-off rehearsal ran, so the head gate stayed off; the full run's first attempt was cancelled at step 342 by a launcher bug and run again; and Phase 6 went over its USD 20 cap (USD 29.46), because each SFT call compiles for about 6 minutes. The plan below is kept as it was written, with results added under [Progress](#phases-gates-and-spending-caps); the [learning log](Learning-Progress.md) has the details.
 
-The December 19 restart applied the accepted proposals from the [Track 3 research notes](Track3-Research.md): ClimbMix as the pretraining data, a per-head attention gate tested in the rehearsal, the fair-comparison rule, and three extra engineering gates. Because the help may stop partway, the code for every phase is written and tested before the first GPU run ([Working without Claude](#working-without-claude)).
+**Restarted on December 19, 2026, before any Track 3 code or paid run.** Track 3 was paused on December 6 for money and time, with its budget going to [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR). On December 18, Anthropic [announced](https://www.anthropic.com/news/expanding-safeguards-ai-research) that, starting with its next Opus model, Claude will block requests about LLM pretraining data, tokenizers, model architectures, optimizers and scaling, at all model sizes. Track 3 is exactly that work, and I build it with Claude's help, so I postponed SmolOCR and moved its money here: **USD 300 for the whole plan**, Phases 0–6, each still behind its spending cap and gate. The [README](../README.md#3-track-3-a-gpt-2-xl-level-model) and the [learning log](Learning-Progress.md) record both decisions.
+
+The December 19 restart applied the accepted proposals from the [Track 3 research notes](Track3-Research.md): ClimbMix as the pretraining data, a per-head attention gate tested in the rehearsal (that A/B was later dropped; the gate stayed off), the fair-comparison rule, and three extra engineering gates. Because the help may stop partway, the code for every phase is written and tested before the first GPU run ([Working without Claude](#working-without-claude)).
 
 ## Why GPT-2 XL
 
@@ -29,14 +31,14 @@ Today's capable 1–2B models are about GPT-2 XL's size, but trained on roughly 
 | GPT-2 XL (OpenAI) | 2019 | 1.5B | not published | — | ~USD 43,000 ([estimate](https://github.com/karpathy/nanochat)) |
 | GPT-2 XL reproduction, [llm.c](https://github.com/karpathy/llm.c/discussions/677) | 2024 | 1.6B | 32B | ~20 | USD 672 |
 | [nanochat](https://github.com/karpathy/nanochat), GPT-2 XL-level | 2026 | ~1–1.4B | ~7–15B | ~8–10.5 | ~USD 48 (2 h on 8×H100 at USD 3/GPU-hour) |
-| **This project, Track 3 (in progress)** | 2026–27 | ~1–1.4B | ~7–10B | ~8–10 | **USD 180–265** expected, USD 300 cap (all phases, on Modal) |
+| **This project, Track 3** | 2026 | 1.38B | 6.93B | 5.0 (9.5 per scaling parameter) | **USD 156.10** for all phases on Modal (USD 180–265 expected, USD 300 cap) |
 | Llama 3.2 1B (Meta) | 2024 | 1.2B | 9T | ~7,300 | — |
 | Qwen2.5-1.5B (Alibaba) | 2024 | 1.5B | 18T | ~12,000 | — |
 | SmolLM2-1.7B (Hugging Face) | 2025 | 1.7B | 11T | ~6,500 | ~USD 250,000 |
 
 Token counts for Qwen2.5 and SmolLM2, and SmolLM2's cost, are from the [SmolLM2 paper](https://arxiv.org/abs/2502.02737); Llama 3.2's is from Meta's model card. The gap to the bottom rows is mostly training data and compute, not the architecture.
 
-So I am **not claiming that reaching ~1–1.4B parameters produces today's small-model abilities**, or that matching one benchmark recreates GPT-2 XL in every respect. The project will report **parameters, training tokens, evaluation results, and actual compute spending** together.
+So I am **not claiming that reaching ~1–1.4B parameters produces today's small-model abilities**, or that matching one benchmark recreates GPT-2 XL in every respect. The project reports **parameters, training tokens, evaluation results, and actual compute spending** together.
 
 ## Why the modern recipe, not a classic GPT-2 XL reproduction
 
@@ -75,7 +77,7 @@ NVIDIA releases ClimbMix under [CC BY-NC 4.0](https://creativecommons.org/licens
 Whether a dataset's licence extends to the weights of a model trained on it is not settled. This project takes the cautious reading:
 
 - **Code** stays under the repository's [MIT License](../LICENSE).
-- **Track 3's model weights**, the base model and the chat model, will be released under CC BY-NC 4.0, with ClimbMix and NVIDIA credited. Tracks 1 and 2 are unchanged: their weights stay MIT, and their data licences are the ones the README lists.
+- **Track 3's model weights** are released under CC BY-NC 4.0, with ClimbMix and NVIDIA credited: the two chat models since December 20, 2026, on Hugging Face. The base model (`full-d24`) stays on the Modal Volume, not released. Tracks 1 and 2 are unchanged: their weights stay MIT, and their data licences are the ones the README lists.
 
 The chat models add two more sources with terms of their own (checked December 20, 2026, before the release):
 
@@ -133,7 +135,7 @@ I write this project with Claude's help. From Anthropic's next Opus model, [that
 
 ## After Track 3: SmolOCR
 
-Track 3 wasn't planned as the first half of anything, but it makes one. After pretraining a ~1B model from random weights here, the next step is [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR): adapting a pretrained model of about the same size, SmolLM2-1.7B, into a document-OCR model. SmolOCR is postponed until Track 3 is done, and none of its work happens in this repository.
+Track 3 wasn't planned as the first half of anything, but it makes one. After pretraining a ~1B model from random weights here, the next step is [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR): adapting a pretrained model of about the same size, SmolLM2-1.7B, into a document-OCR model. Track 3 is done, so SmolOCR is next; none of its work happens in this repository.
 
 ## Course work and adaptations
 

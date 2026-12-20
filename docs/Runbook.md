@@ -30,7 +30,7 @@ m volume get <volume> <path> -                         # read a small file, e.g.
 
 - **Always `--detach`, and wait for the call ID.** `--detach` keeps the app alive, but a call that your terminal is still waiting on is cancelled when the terminal goes away. The Track 3 launchers start their work with `spawn` and print `started function call fc-…`; only after that line is it safe to close the terminal or stop the Codespace. (On December 20 the launcher still waited with `.remote()`, and stopping the Codespace cancelled the full run at step 342.) Save each app ID in the [Modal journal](cloud-walker-Modal.md).
 - **Progress, not just "running".** An app can be running without training. Check that the logged step and the latest checkpoint advance.
-- **Stop cleanly.** The trainer will save a checkpoint at a fixed interval and on a stop signal, so a stopped job resumes from its last checkpoint on the next launch. Phase 3 tests this.
+- **Stop cleanly.** The trainer saves a checkpoint at a fixed interval and on a stop signal, so a stopped job resumes from its last checkpoint on the next launch. Phase 3 tests this.
 
 ## Phase 1 · Data
 
@@ -229,7 +229,7 @@ m run --detach -m track3.modal_train --preset rehearsal
 m run --detach -m track3.modal_train --preset rehearsal --run rehearsal-d12-gate-on --overrides '{"head_gate": true}'
 ```
 
-Run the second only if the first cost at most half of Phase 4's USD 35 cap ([plan](Plan.md#phases-gates-and-spending-caps)). Each ends with CORE on all 91,037 examples; the time it takes is the number to carry into Phase 5's budget.
+Run the second only if the first cost at most half of Phase 4's USD 35 cap ([plan](Plan.md#phases-gates-and-spending-caps)). On December 20 only the first was run (CORE 0.137, 0.845 bits per byte); the gate-on run was dropped and the head gate stayed off. Each ends with CORE on all 91,037 examples; the time it takes is the number to carry into Phase 5's budget.
 
 | Check | Pass |
 | --- | --- |

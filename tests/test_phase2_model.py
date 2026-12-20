@@ -208,25 +208,36 @@ def test_same_outputs_as_nanochat():
         assert torch.equal(ref(idx), ours(idx))
 
 
-def test_fa3_is_loaded_at_the_pinned_revision(monkeypatch):
-    """FA3 comes from nanochat's kernel repository at a fixed commit, with kernels 0.12.3's call."""
+def test_fa3_is_loaded_once_eagerly_and_never_traced(monkeypatch):
+    """FA3 comes from nanochat's kernel repository at a fixed commit, is loaded when the model is
+    built, and torch.compile only sees a global read, never the kernel hub's download code."""
     import sys
     import types
 
     from track3 import attention
 
     calls = []
+
+    def flash_attn_func(q, k, v, causal, window_size):  # stands in for the kernel: the reference attention
+        return attention._sdpa(q, k, v, window_size[0])
+
     fake = types.ModuleType("kernels")
-    fake.get_kernel = lambda repo, **kw: calls.append((repo, kw)) or types.SimpleNamespace(flash_attn_interface="fa3")
+    fake.get_kernel = lambda repo, **kw: calls.append((repo, kw)) or types.SimpleNamespace(
+        flash_attn_interface=types.SimpleNamespace(flash_attn_func=flash_attn_func))
     monkeypatch.setitem(sys.modules, "kernels", fake)
-    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
-    monkeypatch.setattr(torch.cuda, "get_device_capability", lambda *a: (9, 0))
-    attention._fa3.cache_clear()
-    try:
-        assert attention._fa3() == "fa3"
-    finally:
-        attention._fa3.cache_clear()
-    assert calls == [(attention.FA3_REPO, {"revision": attention.FA3_REVISION})]
+    monkeypatch.setattr(attention, "_FA3", None)
+    with monkeypatch.context() as gpu:  # pretend to be on an H100 only while the kernel is loaded
+        gpu.setattr(torch.cuda, "is_available", lambda: True)
+        gpu.setattr(torch.cuda, "get_device_capability", lambda *a: (9, 0))
+        model = build_model(config_for_depth(2, head_dim=64, sequence_len=64, compute_dtype="float32"), seed=0,
+                            attention_backend="fa3")
+    assert calls == [(attention.FA3_REPO, {"revision": attention.FA3_REVISION})]  # loaded by build_model
+    x = torch.randint(0, 1000, (2, 64))
+    torch._dynamo.reset()
+    compiled = torch.compile(model, backend="eager", fullgraph=True)  # fails if tracing reaches get_kernel
+    with torch.no_grad():
+        assert torch.allclose(compiled(x), model(x))
+    assert len(calls) == 1  # never fetched again
 
 
 def test_modal_image_pins_the_kernels_version_that_loads_fa3():

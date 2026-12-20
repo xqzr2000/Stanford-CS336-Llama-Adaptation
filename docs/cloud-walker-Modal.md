@@ -115,4 +115,25 @@ The full-run estimate becomes USD 85–170 (2.2–4.4 h on ClimbMix). The data (
 
 **Limits.** The billing page has two: a *usage limit* of USD 1,000, set by Modal (credits included), and a *spend limit* that I set, on charges after credits; when charges pass it, every workload in the workspace stops. The spend limit was USD 300, the whole Track 3 budget.
 
-**Decision.** Before Phase 6, lower the spend limit to December's charges so far plus Phase 6's cap: USD 96.64 + about 25, so **USD 125** (SFT 14, DPO 4, plus ChatCORE). It counts charges, not the USD 126.64 total, because the USD 30 credit is already used up.
+**Decision.** Before Phase 6, lower the spend limit to December's charges so far plus Phase 6's cap: USD 96.64 + about 25, so about USD 125 (SFT 14, DPO 4, plus ChatCORE). It counts charges, not the USD 126.64 total, because the USD 30 credit is already used up. **Set to USD 150** in the end, a looser ceiling chosen on the billing page.
+
+## December 20, 2026 · Phase 6 on the node
+
+**Workload.** All on 8×H100 unless noted.
+
+| Step | App | What happened |
+| --- | --- | --- |
+| Chat data | `ap-l1ojSVKKmOR4dI4uziEOD9`, CPU | 14 files, 1,258,213,812 bytes, all checked against `track3/assets/chat_data.json` |
+| SFT, call 1 | `ap-uNwNuzlTF9YCAlwBmiR163` | 19:14–19:32 UTC. Stopped at its time limit (USD 14 cap, 15 minutes) at step 277 of 466: the first step took 375 s to compile and load |
+| SFT, call 2 | `ap-SJuC77FRbDqO5uHSACKknp` | `--max-usd 18`; resumed at step 277, compiled again (355 s), finished at step 466, about 14 minutes |
+| DPO | `ap-PlMrwMqbRlbsHi6FSUnNIk` | `--max-usd 12`; 312 steps in 113 s of training, about 5 minutes for the call |
+| ChatCORE | `ap-chxtNE07vnt28o76OKeDyk` (SFT), `ap-ogQyv5AqplHxHEm7PeW0F3` (DPO) | In parallel, about 6 minutes each, mostly GSM8K's 500 generated answers (about 210 s) and HumanEval (about 105 s) |
+| Exports | `ap-OUfFU9Tghgvy8qGvoAv1rW`, `ap-NjBglda3uQ4qHQrNWmYGaa`, CPU | float16, 2,768,299,869 bytes each, in `/vol/exports/` |
+
+**Measurements.** About USD 32 at the planning rate of USD 38 an hour: SFT about 21 (33 minutes over two calls), DPO about 3, ChatCORE about 8; the CPU steps cost cents. The billed figure is to be read from the usage page. The Volume held 228.3 GiB after the exports, mostly checkpoints.
+
+**Issues and recovery.**
+- **Caps too tight.** SFT's USD 14 and DPO's USD 4 were sized from step times and left out each call's fixed start-up, about 6 minutes of compiling for SFT. Raised to USD 25 and 6 in `track3/modal_train.py`.
+- **Getting the files out.** The Volume's web page won't download files over 16 MiB. A browser download through a Codespaces forwarded port broke after about 5 minutes every time (`BrokenPipeError`), restarting from zero. Splitting each tar into 700 MB pieces worked; `modal volume get` on your own machine is the direct route.
+
+**Decision.** Keep `full-d24`, `sft-d24`, `dpo-d24` and `exports/`; delete the smoke, pilot and rehearsal runs and `_detach_test` once the release is checked.

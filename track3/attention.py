@@ -53,6 +53,12 @@ def _sdpa(q, k, v, window):
     return y.transpose(1, 2)
 
 
+# The kernel nanochat loads, pinned to the revision current on December 19, 2026.
+# It has a build for our PyTorch 2.8 with CUDA 12.8 (build/torch28-cxx11-cu128-x86_64-linux).
+FA3_REPO = "varunneal/flash-attention-3"
+FA3_REVISION = "de87b9b5af06dd9984df595bef90b2eba44b181a"
+
+
 @functools.cache
 def _fa3():
     """FlashAttention-3's interface, from the kernel nanochat uses on Hopper GPUs."""
@@ -60,4 +66,23 @@ def _fa3():
         raise RuntimeError("the fa3 backend needs a Hopper GPU (H100 or H200); use backend='sdpa'")
     from kernels import get_kernel  # installed in the Modal GPU image only
 
-    return get_kernel("varunneal/flash-attention-3").flash_attn_interface
+    return get_kernel(FA3_REPO, revision=FA3_REVISION).flash_attn_interface
+
+
+def check_backends(device="cuda", dtype=torch.bfloat16, T: int = 1024, windows=(1024, 255, 64), seed: int = 0) -> dict:
+    """Largest difference between the fa3 and sdpa backends, on random inputs, per window.
+
+    The pilot runs this first: FlashAttention-3 must compute the same attention,
+    with the same window convention, as the reference before any long run uses it.
+    bfloat16 differences of a few thousandths are normal (different summation order).
+    """
+    g = torch.Generator(device=device).manual_seed(seed)
+    q = torch.randn(2, T, 8, 128, device=device, dtype=dtype, generator=g)
+    k = torch.randn(2, T, 8, 128, device=device, dtype=dtype, generator=g)
+    v = torch.randn(2, T, 8, 128, device=device, dtype=dtype, generator=g)
+    out = {}
+    for w in windows:
+        a = causal_attention(q, k, v, w, backend="sdpa").float()
+        b = causal_attention(q, k, v, w, backend="fa3").float()
+        out[w] = (a - b).abs().max().item()
+    return out

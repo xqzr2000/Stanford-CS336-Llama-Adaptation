@@ -139,6 +139,20 @@ class Track3Tokenizer:
             out.append(self.bpe.decode(run, skip_special_tokens=False))
         return "".join(out)
 
+    def token_byte_lengths(self) -> list[int]:
+        """How many bytes of text each token ID stands for; 0 for the special tokens.
+
+        Used by bits per byte (track3/evaluate.py), which divides the loss by the
+        bytes of text predicted, so models with different tokenizers compare fairly.
+        Counted from the byte-level alphabet, so tokens that are part of a UTF-8
+        character count correctly.
+        """
+        char_to_byte = {c: b for b, c in enumerate(_byte_level_chars())}
+        lengths = [0] * self.vocab_size
+        for token, i in self.bpe.get_vocab().items():
+            lengths[i] = len(token) if all(ch in char_to_byte for ch in token) else len(token.encode())
+        return lengths
+
     def token_str(self, i: int) -> str:
         """How one token looks, for inspection: special name, or its text."""
         return self.special_names.get(i) or self.bpe.decode([i])
@@ -170,6 +184,19 @@ class Track3Tokenizer:
         if tok.special_ids != meta["special_tokens"]:
             raise ValueError("special token IDs differ from the saved metadata")
         return tok
+
+
+def _byte_level_chars() -> list[str]:
+    """The 256 printable characters byte-level BPE uses for bytes 0-255 (GPT-2's table)."""
+    bs = list(range(ord("!"), ord("~") + 1)) + list(range(ord("¡"), ord("¬") + 1)) + list(range(ord("®"), ord("ÿ") + 1))
+    cs, n = bs[:], 0
+    for b in range(256):
+        if b not in bs:
+            bs.append(b)
+            cs.append(256 + n)
+            n += 1
+    table = dict(zip(bs, cs))
+    return [chr(table[b]) for b in range(256)]
 
 
 def check_tokenizer(tok: Track3Tokenizer, samples: Sequence[str] = (), vocab_size: int = VOCAB_SIZE) -> list[str]:

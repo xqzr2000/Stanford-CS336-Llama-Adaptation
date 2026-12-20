@@ -261,12 +261,8 @@ class MuonAdamW(torch.optim.Optimizer):
         gathers.append(dict(pending=all_gather(out, mine), stacked=out, params=params))
 
 
-# nanochat's base_train.py defaults (before the batch-size learning-rate scaling in track3/schedule.py).
-EMBEDDING_LR = 0.3
-UNEMBEDDING_LR = 0.008
-MATRIX_LR = 0.02
-SCALAR_LR = 0.5
-WEIGHT_DECAY = 0.28
+# nanochat's base_train.py defaults, kept in track3/config.py (no PyTorch import there).
+from track3.config import EMBEDDING_LR, MATRIX_LR, SCALAR_LR, UNEMBEDDING_LR, WEIGHT_DECAY  # noqa: E402,F401
 
 
 def param_groups(model, embedding_lr=EMBEDDING_LR, unembedding_lr=UNEMBEDDING_LR, matrix_lr=MATRIX_LR,

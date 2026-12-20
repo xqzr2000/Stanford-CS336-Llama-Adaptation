@@ -423,6 +423,38 @@ The 58 tests run in about 7 seconds on a CPU. The nanochat comparison runs only 
 
 **What we learned.** A notebook that is only ever run on one kind of machine has only been tested on that kind of machine: CPU locally, a T4 on Colab and H100s on Modal will each find different things. And a finding about a library is a finding about one version of it, so it should say which.
 
+## December 19, 2026 · Phase 2, part 4: the trainer and the Modal launcher
+
+**Goal.** Turn the parts into runs the 8×H100 node can do unattended: the training loop ([`track3/trainer.py`](../track3/trainer.py)), validation bits per byte ([`track3/evaluate.py`](../track3/evaluate.py)) and the launcher for Phases 3–5 ([`track3/modal_train.py`](../track3/modal_train.py)). Written and tested on CPUs; nothing has run on a GPU yet.
+
+**What the trainer does.** Logs loss, tokens per second, MFU, memory and a running cost to `metrics.jsonl`; measures validation bits per byte every 250 steps; checkpoints every 30 minutes, at milestones and on every stop; stops cleanly at a step, a cost cap (turned into a time limit) or a `STOP` file; and guards the run three ways: rollback to the last checkpoint on a NaN or a loss that stays above 3 times its running average, a watchdog that ends a hung process, and a flag on steps much slower than usual (a silent recompile, as ApexLM had). The launcher has one preset per GPU phase (smoke, pilot, rehearsal, full), checks every setting on the laptop before anything is billed, and lets a run be stopped from the terminal with a checkpoint.
+
+**Observed (CPU).**
+
+| Check | Result |
+| --- | --- |
+| Tiny run (2 layers, patterned data) | Loss from 10.4 (chance) to under half that in 40 steps; validation falls |
+| Stop at step 15, resume, finish | Identical losses and bit-identical weights to an unstopped run |
+| The same with 2 processes (torchrun, gloo), stop at 7 | Identical too |
+| NaN forced at step 12 | Rolled back to the step-10 checkpoint, finished with finite loss |
+| NaN with no rollbacks allowed | Stopped, reason recorded, no checkpoint overwritten |
+| Bits per byte | Matches a hand count; token byte lengths add up to the text's UTF-8 size, emoji and accents included |
+| Launcher | Imports without PyTorch (as `uv run modal` has none); every preset is a valid config; a typo'd setting fails before launch |
+
+Notebook section 5, run locally on the CPU (depth 4, real ClimbMix tokens, 20 steps): loss 10.4 to 7.9, exact resume, the spike guard rolled back once and finished. 102 tests, 98 run by default.
+
+**Decisions.**
+
+- *A checkpoint at step 0.* So the spike guard always has somewhere to go back to. At depth 24 it is about 17 GB to write; the pilot measures how long that takes.
+- *The cap is per call.* Each preset converts its USD cap to a time limit, keeping 10% for start-up, the final checkpoint and evaluation. A resumed run gets a new cap, so the workspace spending limit stays the hard stop.
+- *No automatic retries.* A retry after a real bug would bill again for the same failure. Relaunching resumes anyway.
+- *The pilot's throughput gate:* at least 480,000 tokens/s at depth 24. That puts the full run's 6.93B tokens at no more than 4.0 hours of steps (USD 153), inside the plan's USD 170 maximum with room for overheads. nanochat's runs work out to 0.95–1.17M tokens/s.
+- *FlashAttention-3 is checked before use.* The trainer compares it with PyTorch's attention for each window size and won't start if they disagree. The kernel is pinned to a revision with a build for our PyTorch 2.8 and CUDA 12.8.
+
+**What we learned.** Most of a trainer is not the training step: it is deciding when to stop, what to save, and what to do when something goes wrong, and each of those can be tested on a laptop with a two-layer model. The one thing that can't be is speed, which is why the pilot exists.
+
+**Next.** Part 5, CORE evaluation; then part 6, the SFT and DPO code. The pilot waits for both, as the plan requires all Phase 2 code before the first GPU run.
+
 ## Entry template
 
 Append a dated entry above this template.

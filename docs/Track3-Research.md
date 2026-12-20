@@ -1,6 +1,6 @@
 # Track 3 research notes
 
-Outside work that could change the [Track 3 plan](Plan.md). The notes started while Track 3 was paused for cost. It restarted on December 19, 2026, for a reason unrelated to these notes (see the [plan](Plan.md)), and the proposals below were decided that day. Each entry records what the source did, what it measured, and what it would mean for the plan.
+Outside work that could change the [Track 3 plan](Plan.md). The notes started while Track 3 was paused for cost. It restarted on December 19, 2026, for a reason unrelated to these notes (see the [plan](Plan.md)), and the proposals below were decided that day. **How they turned out** (Track 3 finished on December 20): ClimbMix was the pretraining data and the run reached CORE 0.2584; the head-gate A/B was dropped before the full run, so the gate was never tested at scale; the three engineering gates were used, and the pilot's throughput check is what confirmed the run's cost before it started ([learning log](Learning-Progress.md)). Each entry records what the source did, what it measured, and what it would mean for the plan.
 
 **Ground rules for these notes**
 

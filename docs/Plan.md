@@ -4,9 +4,9 @@ Train a GPT-2 XL-class language model from random weights on one Modal 8×H100 n
 
 This is Track 3. Tracks 1 and 2 (TinyStories and the 124M FineWeb-Edu model) run on Colab, and so does SST-5 fine-tuning of the 124M model ([plan](SST5-Plan.md)). Post-training happens only here, in Phase 6: small-scale SFT and DPO on the 124M model were dropped on December 4, 2026, because what they would teach is mostly specific to that model.
 
-**Status: paused (December 2026), before any Track 3 code or paid run.** The reason is money and time: GPT-2 XL's score was a learning milestone, not a model I needed, and at this budget the run would produce a ~1.4B model far weaker than open models of its size, a cost I can't justify for what it would teach right now. The budget goes to [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR) instead, which builds on the pretrained SmolLM2-1.7B. The [README](../README.md#3-track-3-a-gpt-2-xl-level-model-paused) and the [learning log](Learning-Progress.md) record the decision. The plan below is kept as written, ready if Track 3 resumes: the code would follow one phase at a time, each in its own pull request.
+**Status: restarted on December 19, 2026, before any Track 3 code or paid run.** Track 3 was paused on December 6 for money and time, with its budget going to [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR). On December 18, Anthropic [announced](https://www.anthropic.com/news/expanding-safeguards-ai-research) that, starting with its next Opus model, Claude will block requests about LLM pretraining data, tokenizers, model architectures, optimizers and scaling, at all model sizes. Track 3 is exactly that work, and I build it with Claude's help, so I postponed SmolOCR and moved its money here: **USD 300 for the whole plan**, Phases 0–6, each still behind its spending cap and gate. The [README](../README.md#3-track-3-a-gpt-2-xl-level-model) and the [learning log](Learning-Progress.md) record both decisions.
 
-Outside findings that could change this plan are collected in the [Track 3 research notes](Track3-Research.md), as proposals to apply if Track 3 resumes.
+The December 19 restart applied the accepted proposals from the [Track 3 research notes](Track3-Research.md): ClimbMix as the pretraining data, a per-head attention gate tested in the rehearsal, the fair-comparison rule, and three extra engineering gates. Because the help may stop partway, the code for every phase is written and tested before the first GPU run ([Working without Claude](#working-without-claude)).
 
 ## Why GPT-2 XL
 
@@ -29,7 +29,7 @@ Today's capable 1–2B models are about GPT-2 XL's size, but trained on roughly 
 | GPT-2 XL (OpenAI) | 2019 | 1.5B | not published | — | ~USD 43,000 ([estimate](https://github.com/karpathy/nanochat)) |
 | GPT-2 XL reproduction, [llm.c](https://github.com/karpathy/llm.c/discussions/677) | 2024 | 1.6B | 32B | ~20 | USD 672 |
 | [nanochat](https://github.com/karpathy/nanochat), GPT-2 XL-level | 2026 | ~1–1.4B | ~7–15B | ~8–10.5 | ~USD 48 (2 h on 8×H100 at USD 3/GPU-hour) |
-| **This project, Track 3 (planned, paused)** | 2026–27 | ~1–1.4B | ~8–15B | ~8–10.5 | **USD 180–290** (all phases, on Modal) |
+| **This project, Track 3 (in progress)** | 2026–27 | ~1–1.4B | ~7–10B | ~8–10 | **USD 180–265** expected, USD 300 cap (all phases, on Modal) |
 | Llama 3.2 1B (Meta) | 2024 | 1.2B | 9T | ~7,300 | — |
 | Qwen2.5-1.5B (Alibaba) | 2024 | 1.5B | 18T | ~12,000 | — |
 | SmolLM2-1.7B (Hugging Face) | 2025 | 1.7B | 11T | ~6,500 | ~USD 250,000 |
@@ -43,9 +43,9 @@ So I am **not claiming that reaching ~1–1.4B parameters produces today's small
 | | Classic GPT-2 XL | Modern recipe (this plan) |
 | --- | --- | --- |
 | Recipe | Track 2's Llama + AdamW, scaled to 48 layers | nanochat-style: Muon for the weight matrices, modern block details, a depth-driven configuration |
-| Tokens | ~30B (20 per parameter) | ~8–15B (8–10.5 per parameter) |
-| Reference | llm.c: 32B tokens, 24 h on 8×H100, USD 672 at the rental price it used | nanochat: GPT-2 XL's CORE in 1.65–3 h on 8×H100, about USD 48 at USD 3 per GPU-hour |
-| Our estimate on Modal | USD 1,000–1,400 per attempt | **USD 100–200 per attempt** (our own code will be slower than nanochat's) |
+| Tokens | ~30B (20 per parameter) | ~7–10B on ClimbMix (nanochat's ratio of about 8.7–9.5) |
+| Reference | llm.c: 32B tokens, 24 h on 8×H100, USD 672 at the rental price it used | nanochat: GPT-2 XL's CORE in 1.65–2.02 h on 8×H100 on ClimbMix (2.76–3.04 h on FineWeb-Edu), about USD 40–50 at USD 3 per GPU-hour |
+| Our estimate on Modal | USD 1,000–1,400 per attempt | **USD 85–170 per attempt** (our own code will be slower than nanochat's) |
 | End result | A base model at GPT-2 XL level | A base model at GPT-2 XL level, then SFT into a chat model |
 
 Both teach multi-GPU training, a larger data pipeline and the operations of a long run. The modern recipe also teaches the optimizer and architecture changes behind recent small-model progress, and it fits a budget that can be saved up for in weeks rather than months. The classic estimate is based on llm.c's measured GPT-2 1.5B run, in the table above.
@@ -58,43 +58,68 @@ Both teach multi-GPU training, a larger data pipeline and the operations of a lo
 
 | Part | Plan | Notes |
 | --- | --- | --- |
-| Size | One depth dial sets width, heads and the training horizon. Target depth 24–26 | GPT-2 capability arrives around depth 24–26 in nanochat. That's about 1.0–1.4B parameters, depending on details such as value embeddings |
-| Blocks | RoPE, RMSNorm with QK-norm, ReLU² MLP, no biases, untied embeddings, logit soft-capping | The parts nanochat combines. We add them one at a time, each with a test |
+| Size | One depth dial sets width, heads and the training horizon. Target depth 24 | nanochat needed depth 26 on FineWeb-Edu and depth 24 on ClimbMix to reach GPT-2's CORE. That's about 1.0–1.4B parameters, depending on details such as value embeddings |
+| Blocks | RoPE, RMSNorm with QK-norm, ReLU² MLP, no biases, untied embeddings, logit soft-capping. A switch for a learned gate on each attention head's output, off by default | The parts nanochat combines. We add them one at a time, each with a test. The head gate isn't in nanochat; the Phase 4 rehearsal tests it ([research notes](Track3-Research.md)) |
 | Optimizer | Muon for the 2-D weight matrices, AdamW for embeddings and scalars | Learning rates scale with depth and width, as in nanochat |
 | Precision | bf16 compute with FP32 master weights; fp8 later, if the pilot shows it pays | nanochat's leaderboard used fp8 for part of its gain |
 | Context and batch | 2,048 tokens, about 0.5–1M tokens per step | nanochat moved from 0.5M to 1M tokens per step |
-| Tokenizer | A new 32,768-entry BPE, with chat special tokens reserved from the start | Track 2's 32,000-entry tokenizer has no chat tokens, and adding them later means resizing the embeddings |
-| Data | FineWeb-Edu `sample/100BT`, about 15B tokens (≈30 GB as `uint16`) | Keeps continuity with Track 2. nanochat later switched to NVIDIA ClimbMix, which reached GPT-2 sooner; we can test that in the rehearsal |
-| Evaluation | CORE (the DCLM suite, GPT-2 XL = 0.2565), validation bits per byte, HellaSwag | Bits per byte doesn't depend on the tokenizer, so it also compares with Track 2 |
+| Tokenizer | A new 32,768-entry byte-level BPE trained on ClimbMix, with nanochat's nine special tokens reserved from the start: `<\|bos\|>`, and start and end tokens for user, assistant, python and output | Track 2's 32,000-entry tokenizer has no chat tokens, and adding them later means resizing the embeddings. Reserving nanochat's set lets Phase 6 render conversations, tool calls included, the way nanochat does. The research notes keep 32,768 over ApexLM's 65,536 |
+| Data | NVIDIA ClimbMix, from `karpathy/climbmix-400b-shuffle`, nanochat's repack of [`nvidia/Nemotron-ClimbMix`](https://huggingface.co/datasets/nvidia/Nemotron-ClimbMix). About 10B tokens tokenized (≈20 GB as `uint16`) | nanochat's largest single speed-up: time to GPT-2 fell from 2 h 46 min to 2 h 1 min, and it needed about 7B tokens at depth 24. The extra tokens leave room for a longer run. Licensed CC BY-NC 4.0 ([Data licence](#data-licence)) |
+| Evaluation | CORE (the DCLM suite, GPT-2 XL = 0.2565), validation bits per byte on ClimbMix, HellaSwag, and bits per byte on Track 2's FineWeb-Edu validation windows | Bits per byte doesn't depend on the tokenizer, but it does depend on the text. Measuring on Track 2's FineWeb-Edu windows keeps the two tracks comparable now that the training data differs |
 | Chat | SFT on conversation data such as SmolTalk, with the loss only on assistant tokens. DPO, or RL on GSM8K, optional | Chat evaluation: ARC, MMLU, GSM8K |
+
+## Data licence
+
+NVIDIA releases ClimbMix under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) and describes it as for research and development only. nanochat's repack is tagged MIT on Hugging Face, but a repack doesn't change the terms of the data it holds, so this project follows NVIDIA's.
+
+Whether a dataset's licence extends to the weights of a model trained on it is not settled. This project takes the cautious reading:
+
+- **Code** stays under the repository's [MIT License](../LICENSE).
+- **Track 3's model weights**, the base model and the chat model, will be released under CC BY-NC 4.0, with ClimbMix and NVIDIA credited. Tracks 1 and 2 are unchanged: their weights stay MIT, and their data licences are the ones the README lists.
+
+FineWeb-Edu (ODC-By 1.0) would have avoided the restriction, at the cost of a slower and more expensive full run. That trade-off was weighed and chosen on December 19, 2026 ([learning log](Learning-Progress.md)).
 
 ## Phases, gates and spending caps
 
-Each phase has a spending cap and a gate: the next phase starts only when the gate is met. Phases 1–4 together cap at **USD 60**, spent before committing to the full run.
+Each phase has a spending cap and a gate: the next phase starts only when the gate is met. Phases 1–4 together cap at **USD 75**, spent before committing to the full run. The whole of Track 3 has a hard limit of **USD 300**.
 
 | Phase | What | Where | Gate to move on | Cap (USD) |
 | --- | --- | --- | --- | ---: |
-| 0. Setup | Modal workspace, budget alerts, Volume, image | Modal | Budget limit set below the next phase's cap | 0 |
-| 1. Data | Train the tokenizer; tokenize about 15B tokens into the Volume with a manifest and checksums | Modal CPUs | Manifest checks pass; token count and bytes per token recorded | 10 |
-| 2. Trainer | Model, Muon + AdamW, DDP, a deterministic data loader sharded by rank, resumable checkpoints, the spike guard, CORE and bits-per-byte evaluation | Codespaces, CPU tests, Colab | Tests pass. Two CPU processes (DDP with the gloo backend) give the same losses as one process with gradient accumulation. A small model trains on Colab | 0 |
-| 3. Pilot | 8×H100: a 10-minute smoke run at depth 12, then about 200 steps at the target depth; save and resume across function calls | Modal | Measured tokens/s, MFU and memory; the projected full-run cost fits the Phase 5 cap | 30 |
-| 4. Rehearsal | A complete run at depth 12, the whole schedule, ending with its CORE score | Modal 8×H100 | Loss curve and CORE in line with nanochat's small models; the schedule and learning rates behave as planned | 20 |
-| 5. Full run | Depth 24–26 to CORE ≥ 0.2565 | Modal 8×H100 | — | Set from the pilot; expected 100–200 |
+| 0. Setup | Modal workspace, budget alerts, Volume, image | Modal | Workspace budget limit set below the next phase's cap, and never above the USD 300 total | 0 |
+| 1. Data | Train the tokenizer on ClimbMix; tokenize about 10B tokens into the Volume with a manifest and checksums | Modal CPUs | Manifest checks pass; token count and bytes per token recorded; the special tokens encode to their reserved IDs | 10 |
+| 2. Code | **All of Phases 2–6's code**, written and tested before any GPU run: model with the head-gate switch, Muon + AdamW, DDP, a deterministic data loader sharded by rank, resumable checkpoints written atomically, the spike and stall guards, CORE and bits-per-byte evaluation, and the Phase 6 SFT and DPO code | Codespaces, CPU tests, Colab | Tests pass, including a causality test (changing later tokens must not change earlier outputs) and an interrupted-write test for checkpoints. Two CPU processes (DDP with the gloo backend) give the same losses as one process with gradient accumulation. A small model trains on Colab | 0 |
+| 3. Pilot | 8×H100: a 10-minute smoke run at depth 12, then about 200 steps at the target depth; save and resume across function calls | Modal | Measured tokens/s, MFU and memory; steady throughput close to the expected number, with no recompiles; the projected full-run cost fits the Phase 5 cap | 30 |
+| 4. Rehearsal | Two complete runs at depth 12, the whole schedule, ending with their CORE scores: head gate off, then on, at equal cost | Modal 8×H100 | Loss curve and CORE in line with nanochat's small models; the schedule and learning rates behave as planned. The gate is kept only if it wins after the decay | 35 |
+| 5. Full run | Depth 24 to CORE ≥ 0.2565 | Modal 8×H100 | — | Set from the pilot; expected 85–170 |
 | 6. Chat | A few minutes of the SFT and DPO code on a tiny model; then SFT (and optionally DPO or RL), chat evaluation, FP16 export; chat on Colab | Colab, then Modal, then Colab | The tiny-model run's loss falls and only assistant tokens count in the SFT loss, before renting the node | 20 |
 
-**Expected total: about USD 180–290**, of which up to USD 60 is spent on phases 1–4 before committing to the full run. Modal's Starter plan includes USD 30 of compute credits each month, which covers a phase like the data work in one month. Spreading the early phases over a few months lets the credits pay for much of them.
+**Expected total: about USD 180–265**, of which up to USD 75 is spent on phases 1–4 before committing to the full run. The rest of the USD 300 is a reserve, but it is not enough for a second full run. Modal's Starter plan includes USD 30 of compute credits each month, which covers the data work.
+
+If the first rehearsal run costs more than half of Phase 4's cap, skip the gate-on run and keep the gate off. **Comparisons are fair or not made:** variants are compared at equal time or cost, and only after the learning-rate decay, because both nanochat and ApexLM had results that reversed after it ([research notes](Track3-Research.md)).
 
 If a gate fails, fix the problem and repeat the phase, or shrink the plan: a smaller depth, fewer tokens, or fp8. Don't start Phase 5 on hope.
 
 ## Cost model
 
-- **8×H100 node.** USD 3.95 per H100-hour × 8 = USD 31.60/h for the GPUs. CPU cores and memory are billed on top, about USD 2–4/h for a training container. **Plan with about USD 35 per node-hour.**
-- **Full run.** nanochat reaches GPT-2 XL's CORE in 1.65–3 h on 8×H100. Allowing for our code being slower, plan **3–6 h, so USD 100–200**. The pilot replaces this estimate with the measured cost per billion tokens.
+- **8×H100 node.** USD 4.29 per H100-hour × 8 = USD 34.33/h for the GPUs. CPU cores and memory are billed on top, about USD 2–4/h for a training container. **Plan with about USD 38 per node-hour.**
+- **Full run.** On ClimbMix, nanochat reaches GPT-2 XL's CORE in 1.65–2.02 h on 8×H100. Allowing for our code being slower, plan **2.2–4.4 h, so USD 85–170**. The pilot replaces this estimate with the measured cost per billion tokens.
+- **One run, one score.** CORE varies between identical runs. nanochat ran its ClimbMix depth-24 recipe seven times and scored 0.251–0.268, with a mean of 0.257, just above the 0.2565 target. A single run near the line can land on either side of it. The reserve doesn't pay for a second full run, so a miss is reported as a miss, with its score and loss.
 - **Checkpoints.** A 1–1.4B-parameter model with FP32 master weights and optimizer state takes roughly 11–17 GB per checkpoint. Keep one rolling checkpoint plus milestone copies. The first 1 TiB of Volume storage each month is included.
 - **Time limits.** One Modal function call runs at most 24 hours, so training is resumable by design: retries restart from the last checkpoint. A stall guard stops a job that has stopped making progress.
 - **GPU type.** Modal may upgrade `H100` to `H200` at no extra cost. Benchmarks in the pilot pin the type (`H100!`) so measurements are comparable.
 
-Check [Modal pricing](https://modal.com/pricing) before each phase; the numbers above are from November 2026.
+Check [Modal pricing](https://modal.com/pricing) before each phase; the numbers above were checked on December 19, 2026 (H100 at USD 0.001192 per second).
+
+## Working without Claude
+
+I write this project with Claude's help. From Anthropic's next Opus model, [that help will be blocked](https://www.anthropic.com/news/expanding-safeguards-ai-research) for exactly this kind of work. Anthropic hasn't given a date. In its apps, blocked requests are meant to fall back to an earlier Claude model, but the announcement doesn't say which model or for how long. So the plan assumes the help can stop partway, and makes sure that what is left can be done by me alone:
+
+- **Code first.** Phase 1's data code is written, tested and run first, on Modal CPUs within the monthly credit, so the tokenized data is saved early. Phase 2 then writes and tests the code for every later phase, Phase 6 included, before the first GPU run, so a block can't leave the code half-written.
+- **A full runbook.** Each phase's pull request fills in its [runbook](Runbook.md) section with the exact commands, the expected output, and the numbers that mean pass or fail.
+- **A troubleshooting guide.** What to do for loss spikes, NaNs, running out of memory, stalls, slow throughput and failed resumes, with the place in the code where each fix goes. It arrives with the trainer's pull request.
+- **A code walkthrough.** A learning document that explains each piece of the trainer (Muon, DDP, the schedule, CORE evaluation) well enough for me to change it myself.
+
+The work arrives as one pull request per phase, starting with this plan update.
 
 ## Course work and adaptations
 

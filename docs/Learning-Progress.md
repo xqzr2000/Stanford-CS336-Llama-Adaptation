@@ -267,6 +267,28 @@ We committed the [metrics](../CS336_Colab/TinyStories/runs/metrics.json) and [le
 
 **Next.** Add entries as useful findings come up. Apply the accepted proposals to the plan if Track 3 resumes.
 
+## December 19, 2026 · Track 3 restarted, and the decisions that fix its data
+
+**Why now.** On December 18, Anthropic [announced](https://www.anthropic.com/news/expanding-safeguards-ai-research) that, starting with its next Opus model, Claude will block requests about LLM pretraining data, tokenizers, model architectures, optimizers and scaling, at all model sizes. No date was given. In Anthropic's apps, blocked requests are meant to fall back to an earlier model, but the announcement doesn't say which model or for how long. Track 3 is exactly this work, and its later phases are where I'd need the most help. So I postponed SmolOCR and moved its USD 300 to Track 3, to build all of it while the help is available.
+
+**The decisions.**
+
+| Question | Decision | Why |
+| --- | --- | --- |
+| Budget and scope | USD 300 for the whole plan, Phases 0–6, each still behind its cap and gate | Stopping at a smoke test would leave the hardest part, the full run, for a time when help may be gone |
+| Pretraining data | NVIDIA ClimbMix, from nanochat's repack | nanochat's largest single speed-up: depth 24 instead of 26, and 2 h 1 min instead of 2 h 46 min to GPT-2's CORE |
+| Data licence | Track 3's weights under CC BY-NC 4.0; code stays MIT | NVIDIA licenses ClimbMix CC BY-NC 4.0, for research and development. The repack is tagged MIT, but that can't change NVIDIA's terms. FineWeb-Edu (ODC-By) was the alternative, at the cost of a slower, more expensive run |
+| Tokenizer | 32,768-entry byte-level BPE trained on ClimbMix, with nanochat's nine special tokens reserved | The vocabulary size the research notes kept; the special tokens let Phase 6 render conversations the way nanochat does |
+| Research-note proposals | Accepted: the three engineering gates, the fair-comparison rule, and the head-gate A/B in the Phase 4 rehearsal | Each gate guards against a bug that would cost money on 8×H100; the A/B fits in the rehearsal's cap |
+| Working without Claude | Data prepared first (Modal CPUs, within the monthly credit); then code for every other phase written and tested before the first GPU run; a full runbook, a troubleshooting guide and a code walkthrough | If the help stops partway, what is left is running and fixing, which these documents cover |
+| Workflow | This plan update first, then one pull request per phase | Small enough to review |
+
+**Prices.** Modal's H100 is now about USD 4.29 an hour, up from USD 3.95 in November, so an 8×H100 node costs about USD 38 an hour with CPU and memory. With ClimbMix, the full run is estimated at 2.2–4.4 hours, USD 85–170, and the whole plan at USD 180–265. That is an estimate until the pilot measures it.
+
+**What we learned.** A dataset's speed-up has to be checked against its licence before it is adopted: the research notes compared ClimbMix with FineWeb-Edu on speed and cost, but not on terms. Also, CORE varies between identical runs. nanochat's seven ClimbMix depth-24 runs scored 0.251–0.268 around a mean of 0.257, so one run aimed at 0.2565 can land on either side, and the budget allows only one.
+
+**Next.** The Phase 1 and Phase 2 code: the ClimbMix download and tokenizer, then the trainer, each in its own pull request with its runbook section.
+
 ## Entry template
 
 Append a dated entry above this template.

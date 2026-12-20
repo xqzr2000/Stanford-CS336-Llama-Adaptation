@@ -1,17 +1,17 @@
 # Runbook
 
-> **Track 3 is paused** (December 2026) before its first paid run; see the [plan](Plan.md). This checklist is kept for when it resumes.
+> **Track 3 restarted on December 19, 2026**, before its first paid run; see the [plan](Plan.md). Each phase's pull request fills in its section below with the exact commands, the expected output and the numbers that mean pass or fail, so the run can be finished from this page alone ([why](Plan.md#working-without-claude)).
 
 How to run Track 3 (the GPT-2 XL-class model on Modal) safely, phase by phase. The [plan](Plan.md) says what each phase does and what it may cost. This page says how to run it without surprises.
 
-The training code doesn't exist yet. Each phase's pull request adds its exact commands to the matching section below. Until then, this page holds the checks that apply to every paid run.
+The training code doesn't exist yet. Each phase's pull request adds its exact commands, expected output and pass/fail numbers to the matching section below. Until then, this page holds the checks that apply to every paid run. A troubleshooting guide, with the place in the code for each fix, arrives with the trainer's pull request.
 
 ## Before every paid run
 
-1. **Budget.** In the Modal workspace, check **Usage & Billing**: the remaining credits, the workspace budget limit and the spend limit. Set the limit just above the phase's cap in the [plan](Plan.md#phases-gates-and-spending-caps). A limit that stops a run is cheaper than an overrun.
+1. **Budget.** In the Modal workspace, check **Usage & Billing**: the remaining credits, the workspace budget limit and the spend limit. Set the limit just above the phase's cap in the [plan](Plan.md#phases-gates-and-spending-caps), and never so that Track 3's total could pass USD 300. A limit that stops a run is cheaper than an overrun.
 2. **Gate.** Confirm the previous phase's gate was met and recorded in the [learning log](Learning-Progress.md).
 3. **Code.** Run the CPU tests on the exact commit you'll launch, and note the commit hash.
-4. **Estimate.** Write down the expected run time and cost: tokens ÷ measured tokens/s × USD 35 per node-hour for 8×H100. Before the pilot, use the plan's estimates.
+4. **Estimate.** Write down the expected run time and cost: tokens ÷ measured tokens/s × USD 38 per node-hour for 8×H100. Before the pilot, use the plan's estimates.
 5. **Stop condition.** Decide in advance when you'll stop the run by hand: a time, a step or a cost.
 
 ## Launch, watch, stop
@@ -34,7 +34,7 @@ m volume get <volume> <path> -                         # read a small file, e.g.
 
 ## Phase 1 · Data
 
-To be filled in with the data PR: the tokenizer training and tokenization commands, the expected manifest fields, and how to verify the token counts and checksums.
+To be filled in with the data PR: the tokenizer training and tokenization commands for ClimbMix, the expected manifest fields, how to verify the token counts and checksums, and how to check that the nine special tokens encode to their reserved IDs.
 
 ## Phase 3 · Pilot
 

@@ -52,3 +52,18 @@ Append a dated entry above this template.
 ## December 6, 2026 · Track 3 paused
 
 No Track 3 job ever ran on Modal. Track 3 is paused before Phase 0: its USD 180–290 would buy a ~1.4B model far weaker than open models of its size, and the budget goes to [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR), a document-OCR model on the pretrained SmolLM2-1.7B, which reuses the Modal habits recorded here. The [plan](Plan.md) and the [runbook](Runbook.md) are kept for when Track 3 resumes.
+
+## December 19, 2026 · Track 3 restarted, prices re-checked
+
+Still no Track 3 job on Modal. Track 3 restarted with **USD 300**, moved from SmolOCR, as a hard limit for all phases ([plan](Plan.md)). The reason is Anthropic's December 18 [announcement](https://www.anthropic.com/news/expanding-safeguards-ai-research) that its next Opus model will block help with LLM pretraining work, so the data is prepared first and the code for every later phase is written before the first GPU run.
+
+Modal's [pricing page](https://modal.com/pricing), checked today:
+
+| Item | November plan | December 19 |
+| --- | --- | --- |
+| H100 | USD 3.95/h | USD 0.001192/s, about USD 4.29/h |
+| 8×H100 node, with CPU and memory | about USD 35/h | **about USD 38/h** |
+| Starter plan credits | USD 30/month | USD 30/month |
+| Volume storage | first 1 TiB included | first 1 TiB per month free, then USD 0.09 per GiB-month |
+
+The full-run estimate becomes USD 85–170 (2.2–4.4 h on ClimbMix). The data (about 10B tokens, ≈20 GB) and a few 11–17 GB checkpoints fit well inside the free TiB, so keeping them on the Volume between phases costs nothing extra. Before Phase 1, set the workspace budget limit to the Phase 1 cap, not to the USD 300 total.

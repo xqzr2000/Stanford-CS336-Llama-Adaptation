@@ -34,7 +34,74 @@ m volume get <volume> <path> -                         # read a small file, e.g.
 
 ## Phase 1 · Data
 
-To be filled in with the data PR: the tokenizer training and tokenization commands for ClimbMix, the expected manifest fields, how to verify the token counts and checksums, and how to check that the nine special tokens encode to their reserved IDs.
+Turns ClimbMix into token files on the Modal Volume `cs336-track3`, on CPUs only. Code: [`track3/modal_data.py`](../track3/modal_data.py), which wraps the four steps in [`track3/pipeline.py`](../track3/pipeline.py). To see each step at small scale first, run section 1 of the [walkthrough notebook](../notebooks/Track3_Walkthrough.ipynb).
+
+**What it does.** Downloads training shards 0–189 and the validation shard 6542 from the pinned revision of `karpathy/climbmix-400b-shuffle`, checking each against Hugging Face's SHA-256. Trains the 32,768-entry tokenizer on the first 2B characters of shards 0–11, then tokenizes all 191 shards into `uint16` files, then writes `manifest.json` and verifies every file against it.
+
+**Expected time and cost.** About 15–45 minutes, an estimate until it has run. About USD 1–3 of CPU time, inside the Starter plan's monthly credit. The cap is USD 10.
+
+### Before you launch
+
+1. Budget: set the workspace budget limit to **USD 10**, the Phase 1 cap (see [Before every paid run](#before-every-paid-run)).
+2. Code: on the exact commit you'll launch, run the tests. Note the commit hash.
+
+```bash
+git log -1 --format=%h
+uv run --locked pytest -q                                          # expect: 20 passed, 1 skipped
+TRACK3_NETWORK=1 uv run --locked pytest -q -k real_shard           # optional: downloads one real shard (92 MB) and checks its SHA-256
+```
+
+### Launch and watch
+
+```bash
+m run --detach -m track3.modal_data --stage all                    # note the app ID it prints
+m app logs ap-APP_ID                                               # follow progress
+```
+
+The whole pipeline runs inside one small Modal function, so it keeps going after Codespaces closes. The log prints one line per stage:
+
+```text
+[download] 191 shards, 17.6 GB on the Volume
+[tokenizer] trained on 12 shards in ... s; special IDs 32759..32767
+[tokenize] 20/191 shards done (last: shard_00xxx.bin, 54,0xx,xxx tokens)
+...
+[manifest]
+train: 190 files, ~10,270,000,000 tokens (~20.5 GB), ~16,300,000 documents, ~4.7 bytes per token
+val: 1 files, ~54,000,000 tokens (0.11 GB), 84,992 documents, ~4.7 bytes per token
+[manifest] all checks passed; tokens/manifest.json written
+```
+
+Each stage skips work that is already done. To repeat one stage, add `--stage download`, `tokenizer`, `tokenize` or `manifest`.
+
+### Pass or fail
+
+| Check | Pass | Where to look |
+| --- | --- | --- |
+| Downloads | 191 shards, each 91–93 MB, 17.5–17.7 GB in all | `[download]` line; `m volume ls cs336-track3 climbmix/raw` |
+| Tokenizer | 32,768 entries; special IDs 32,759–32,767; `check_problems` empty | `m volume get cs336-track3 climbmix/tokenizer/training.json -` |
+| Training tokens | 10.0–10.6B in 190 files (about 54M per shard) | `[manifest]` lines |
+| Validation tokens | 53–55M from `shard_06542.parquet`, 84,992 documents | `[manifest]` lines |
+| Bytes per token | 4.6–5.0 for both splits. Local runs with tokenizers trained on 100–200M characters gave 4.66–4.70 | `[manifest]` lines |
+| Manifest | `all checks passed`; `climbmix/tokens/manifest.json` exists and `manifest.failed.json` doesn't | `m volume ls cs336-track3 climbmix/tokens` |
+| Cost | under USD 5 billed; stop and investigate above USD 10 | Modal's usage page |
+
+The token counts come from two local runs on shards 0 and 6542 (December 19, 2026): 53,995,644 and 54,049,298 tokens for shard 0, and 54,108,192 and 54,171,602 for shard 6542, with tokenizers trained on 200M and 100M characters. The real tokenizer learns from 2B characters, so its numbers will differ slightly.
+
+### If something fails
+
+| Symptom | What to do |
+| --- | --- |
+| `SHA-256 ... != expected` in a download | It retries five times. If it still fails, the download is being cut off: re-run `--stage download`; finished shards are skipped |
+| `training text only supported N BPE entries` | The tokenizer saw too little text: check that shards 0–11 are on the Volume, or raise `--max-chars` |
+| The tokenizer container runs out of memory | Raise `memory=` in `train_tokenizer` (now 32 GiB) and re-run `--stage tokenizer` |
+| `[manifest] FAILED` | Read the problems in the log, or `m volume get cs336-track3 climbmix/tokens/manifest.failed.json -`. For a damaged shard, delete its two files (`m volume rm cs336-track3 climbmix/tokens/shard_00042.bin`, then the `.json`), then re-run `--stage tokenize` and `--stage manifest` |
+| A shard was tokenized with a different tokenizer | Happens if the tokenizer was retrained. `--stage tokenize` redoes every shard whose recorded tokenizer checksum differs |
+
+### Record
+
+- In the [Modal journal](cloud-walker-Modal.md): the app ID, each stage's time, and the billed cost.
+- In the [learning log](Learning-Progress.md): the token totals, bytes per token, and the tokenizer's SHA-256.
+- Copy the small files into the repository, so readers can check the data without Modal: `tokenizer.json`, `tokenizer_meta.json`, `training.json` and `manifest.json` (about 3 MB together).
 
 ## Phase 3 · Pilot
 

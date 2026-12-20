@@ -289,6 +289,42 @@ We committed the [metrics](../CS336_Colab/TinyStories/runs/metrics.json) and [le
 
 **Next.** The Phase 1 and Phase 2 code: the ClimbMix download and tokenizer, then the trainer, each in its own pull request with its runbook section.
 
+## December 19, 2026 · How Track 3 is built: one package, one walkthrough notebook
+
+**Decisions, made after the restart.**
+
+| Question | Decision |
+| --- | --- |
+| Walkthrough | A runnable Colab notebook, [`notebooks/Track3_Walkthrough.ipynb`](../notebooks/Track3_Walkthrough.ipynb), replaces the planned markdown code walkthrough. It runs each piece at tiny scale on a T4, with the explanation beside it |
+| When it is written | It grows with each phase: every phase's pull request adds its section, so it is useful even if help stops partway |
+| Where the code lives | Once, in the `track3/` package with tests in `tests/`. The notebook clones the repository and imports it, the pattern the first Colab companion notebook used on November 14 |
+| How we work | Claude writes each phase's code, tests, notebook section and runbook section; I review, run the notebook section on Colab and ask before merging |
+| SmolOCR | Postponed until Track 3 is done. The README and plan end with one pointer to it: pretraining a ~1B model here, then adapting SmolLM2-1.7B into an OCR model there, makes one journey |
+| Modal | The workspace from CMU 11-768 is ready, with the Starter plan's monthly USD 30 credit, which covers Phase 1 |
+
+**Next.** Phase 1: the ClimbMix download, the tokenizer and the tokenized data, with the first notebook section.
+
+## December 19, 2026 · Phase 1 code: ClimbMix to token files
+
+**Goal.** Write and test the data pipeline before spending anything: download ClimbMix, train the tokenizer, tokenize, and verify, as one Modal job ([`track3/modal_data.py`](../track3/modal_data.py)) built from four plain functions ([`track3/pipeline.py`](../track3/pipeline.py)) that the tests and the [walkthrough notebook](../notebooks/Track3_Walkthrough.ipynb) also call.
+
+**Choices made while writing it.**
+
+| Choice | Why |
+| --- | --- |
+| Special tokens at IDs 32,759–32,767, kept out of the Hugging Face tokenizer | nanochat's layout. Registered special tokens would be matched inside raw text, so a web page containing `<|assistant_start|>` would forge a chat turn; ordinary text now always encodes as ordinary text |
+| Validation on `shard_06542`, never trained on (not even by the tokenizer) | nanochat's validation shard, so our bits per byte can be compared with its numbers |
+| 190 training shards | About 54M tokens per shard, so about 10.3B tokens: nanochat needed about 7B at depth 24, which leaves room for a longer run |
+| Downloads checked against Hugging Face's SHA-256 | The Hub reports each file's checksum before the download; a mismatch is retried, never kept |
+| Atomic writes everywhere | A file appears under its final name only when complete, so a crash or retry never leaves a half-file (an ApexLM bug, in the research notes) |
+| The manifest is written only if verification passes | Size, SHA-256, one `<|bos|>` per document and token IDs inside the vocabulary are all re-checked first |
+
+**Observed.** 21 CPU tests: 20 run in about 3 seconds on a synthetic dataset, and one, run with `TRACK3_NETWORK=1`, downloads a real shard and checks its checksum. Run locally on real data (shard 0 for training, shard 6542 for validation), the pipeline trained a 32,768-entry tokenizer on 200M characters in 30 s on two CPU cores, tokenized each shard in about 55 s (4 MB of text per second), and passed every manifest check. Results: 53,995,644 tokens from 86,016 documents in shard 0, 54,108,192 from 84,992 in shard 6542, and 4.70 and 4.67 bytes per token. The walkthrough notebook's section 1 ran top to bottom in about 2 minutes. Its corruption test, one flipped byte in a 108 MB file, was caught by the SHA-256 check.
+
+**What we learned.** A tokenizer's special tokens are a security boundary, not just bookkeeping: if text can produce them, the training data can contain fake chat turns. And bytes per token is the number that turns "10B tokens" into an amount of text: at about 4.7 bytes per token, 10.3B tokens are about 48 GB of text.
+
+**Next.** Review and merge; run notebook section 1 on Colab; then run Phase 1 on Modal ([runbook](Runbook.md#phase-1--data)) while the trainer is written.
+
 ## Entry template
 
 Append a dated entry above this template.

@@ -1,23 +1,23 @@
 # Track 3 research notes
 
-Outside work that could change the [Track 3 plan](Plan.md), collected while Track 3 is paused. Each entry records what the source did, what it measured, and what it would mean for the plan. Track 3 stays paused for cost (see the [plan](Plan.md)). Nothing here restarts it.
+Outside work that could change the [Track 3 plan](Plan.md). The notes started while Track 3 was paused for cost. It restarted on December 19, 2026, for a reason unrelated to these notes (see the [plan](Plan.md)), and the proposals below were decided that day. Each entry records what the source did, what it measured, and what it would mean for the plan.
 
 **Ground rules for these notes**
 
-- **The budget is fixed.** The plan's USD 180–290 across gated phases, with USD 60 for phases 1–4, stays the limit. A finding counts only if it fits inside that budget or lowers the cost.
-- **Proposals, not decisions.** Changes are listed as proposals. `Plan.md` stays as written until Track 3 resumes. Then the accepted proposals go into it in one pull request, with a learning-log entry.
+- **The budget is fixed.** The plan's hard limit is USD 300 across gated phases, with USD 75 for phases 1–4 (it was USD 180–290 and USD 60 while Track 3 was paused). A finding counts only if it fits inside that budget or lowers the cost.
+- **Proposals, then decisions.** Changes are listed as proposals. They go into `Plan.md` only once decided, in one pull request with a learning-log entry. New entries after December 19 follow the same rule.
 - **Check against nanochat.** The plan's recipe and cost estimates come from [nanochat](https://github.com/karpathy/nanochat). So each outside result is compared with nanochat's own measurements before it is proposed, and a disagreement between the two is recorded rather than settled by picking one.
 - **Mark who measured what.** Numbers a project reports about itself are labelled as self-reported.
 
-## Proposed changes so far
+## Proposals and decisions
 
-| Area | Proposal | Why | Source |
-| --- | --- | --- | --- |
-| Data | Make NVIDIA ClimbMix the default pretraining data instead of FineWeb-Edu `sample/100BT`, and record FineWeb-Edu as the fallback | nanochat's largest single speed-up, and ApexLM built its mix around it. It also lowers the full-run estimate | [ApexLM](#entry-1-apexlm-gemini-4-neon-pretrainbench-december-2026) · [nanochat](#apexlm-next-to-nanochat-and-the-plan) |
-| Architecture | One optional A/B test: a learned gate on each attention head's output | ApexLM measured a small gain at under 0.02% extra parameters. nanochat has no such gate | [ApexLM](#entry-1-apexlm-gemini-4-neon-pretrainbench-december-2026) |
-| Method | Compare variants at equal time or cost, and only after the learning-rate decay | Both ApexLM and nanochat had results that reversed after the decay or at equal wall-clock time | [ApexLM](#entry-1-apexlm-gemini-4-neon-pretrainbench-december-2026) |
-| Tests and gates | Add a causality test, a throughput check against recompiles, and atomic checkpoint writes to the Phase 2 and 3 gates | Three of ApexLM's bugs would each have cost money on an 8×H100 node | [Engineering lessons](#engineering-lessons-for-phases-2-and-3) |
-| Leave out | MoE, multi-token prediction, two cooldown branches averaged together, 8k context, document-masked attention | Either measured negative at GPT-2 scale by nanochat, or too costly for this budget | [Table below](#apexlm-next-to-nanochat-and-the-plan) |
+| Area | Proposal | Why | Decision, December 19, 2026 | Source |
+| --- | --- | --- | --- | --- |
+| Data | Make NVIDIA ClimbMix the default pretraining data instead of FineWeb-Edu `sample/100BT`, and record FineWeb-Edu as the fallback | nanochat's largest single speed-up, and ApexLM built its mix around it. It also lowers the full-run estimate | **Accepted.** One cost found while deciding: NVIDIA licenses ClimbMix CC BY-NC 4.0, so Track 3's weights will be released under that licence ([plan](Plan.md#data-licence)) | [ApexLM](#entry-1-apexlm-gemini-4-neon-pretrainbench-december-2026) · [nanochat](#apexlm-next-to-nanochat-and-the-plan) |
+| Architecture | One optional A/B test: a learned gate on each attention head's output | ApexLM measured a small gain at under 0.02% extra parameters. nanochat has no such gate | **Accepted,** tested in the Phase 4 rehearsal: two depth-12 runs, gate off and on, at equal cost | [ApexLM](#entry-1-apexlm-gemini-4-neon-pretrainbench-december-2026) |
+| Method | Compare variants at equal time or cost, and only after the learning-rate decay | Both ApexLM and nanochat had results that reversed after the decay or at equal wall-clock time | **Accepted** | [ApexLM](#entry-1-apexlm-gemini-4-neon-pretrainbench-december-2026) |
+| Tests and gates | Add a causality test, a throughput check against recompiles, and atomic checkpoint writes to the Phase 2 and 3 gates | Three of ApexLM's bugs would each have cost money on an 8×H100 node | **Accepted** | [Engineering lessons](#engineering-lessons-for-phases-2-and-3) |
+| Leave out | MoE, multi-token prediction, two cooldown branches averaged together, 8k context, document-masked attention | Either measured negative at GPT-2 scale by nanochat, or too costly for this budget | **Unchanged:** none of these is in the plan | [Table below](#apexlm-next-to-nanochat-and-the-plan) |
 
 ## Entry 1: ApexLM (Gemini 4 Neon, PreTrainBench), December 2026
 
@@ -79,7 +79,7 @@ Neon ran about 25 small experiments before the main run, on 4 or 8 H100s, mostly
 | **Data** | Built its mix around ClimbMix. Its 8-domain mix beat ClimbMix alone on BPB, but that BPB was measured on its own held-out set, which covers the same 8 domains. The write-up gives MMLU for that mix, not a benchmark average | Switching from FineWeb-Edu to ClimbMix was nanochat's largest single gain: time to GPT-2 fell from 2 h 46 min to 2 h 1 min (27%), and the model shrank from depth 26 to 24. Five earlier attempts to beat FineWeb-Edu (FineWeb, a FinePDFs/DCLM/FineWeb-Edu mix, Olmo's mix, DCLM) lost on CORE | **Proposed: ClimbMix as the default.** Plan.md already names it as a possible rehearsal test. Two independent projects now point the same way. Cost: Track 2 BPB comparisons no longer line up, because the data differs |
 | **Tokenizer** | 65k chosen over 32k. In a 20-minute test it raised the benchmark average from 40.63% to 41.21% | Uses 32,768 | **Keep 32,768.** One short test is weak evidence. A larger vocabulary also doubles nanochat's value-embedding tables, which are vocabulary-sized |
 | **Value residual** | Layer 0's values blended into each later layer | Already has a form of it: value embeddings added to V on alternating layers, with a gate per KV head | **Already covered** by the nanochat-style blocks |
-| **Head gate** | Small gain at step 500, under 0.02% extra parameters | Not in nanochat | **Optional test**, at small scale on Colab before any paid phase. Judge it after the decay |
+| **Head gate** | Small gain at step 500, under 0.02% extra parameters | Not in nanochat | **Optional test**, at small scale on Colab before any paid phase. Judge it after the decay. *Decided December 19: tested in the Phase 4 rehearsal on Modal instead* |
 | **Residual scalars** (x0/resid lambdas) | Small gain, dropped for a 6% memory-bandwidth cost | Kept | **Keep nanochat's**, measured at the target scale |
 | **ReLU² over SwiGLU** | ReLU² better | ReLU² better at depths 12 and 24 | **Already in the plan** |
 | **Multi-token prediction** | Worse at equal time | Worse in wall-clock time | **Leave out** |
@@ -93,7 +93,7 @@ Neon ran about 25 small experiments before the main run, on 4 or 8 H100s, mostly
 
 ### What ClimbMix would do to the cost
 
-The plan's full-run estimate is 3–6 node-hours at about USD 35/h, so USD 100–200. If our trainer gained the same 27% that nanochat did, that would be about 2.2–4.4 hours, roughly **USD 75–155**. That is an assumption, not a measurement: the pilot and rehearsal would replace it. nanochat also needed only about 150 data shards (~7B tokens) for GPT-2 capability on ClimbMix, which would make Phase 1's tokenization smaller.
+The plan's full-run estimate was 3–6 node-hours at about USD 35/h, so USD 100–200. If our trainer gained the same 27% that nanochat did, that would be about 2.2–4.4 hours, roughly **USD 75–155**. (With Modal's December 19 price of USD 4.29 per H100-hour, about USD 38 per node-hour, the same hours cost USD 85–170, the figure now in the plan.) That is an assumption, not a measurement: the pilot and rehearsal would replace it. nanochat also needed only about 150 data shards (~7B tokens) for GPT-2 capability on ClimbMix, which would make Phase 1's tokenization smaller.
 
 ### Engineering lessons for phases 2 and 3
 
@@ -106,7 +106,7 @@ The plan's full-run estimate is 3–6 node-hours at about USD 35/h, so USD 100�
 
 ### What this entry doesn't change
 
-The reason for the pause. ApexLM spent about 283 GPU-hours on its training stages and still came out with near-chance MMLU and no chat ability. Even with ClimbMix's saving, Track 3 would still produce a ~1–1.4B model far weaker than open models of its size. The proposals above make a restarted Track 3 cheaper and better informed. They don't make the run more worth its cost.
+The reason for the pause, at the time this entry was written. ApexLM spent about 283 GPU-hours on its training stages and still came out with near-chance MMLU and no chat ability. Even with ClimbMix's saving, Track 3 would still produce a ~1–1.4B model far weaker than open models of its size. The proposals above make a restarted Track 3 cheaper and better informed. They don't make the run more worth its cost.
 
 ## Entry template
 

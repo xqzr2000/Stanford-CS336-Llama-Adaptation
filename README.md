@@ -1,6 +1,6 @@
 # Stanford CS336 Llama Adaptation
 
-**Learning to train language models from scratch, in two completed tracks on Colab: a 22.7M-parameter Transformer on TinyStories, then a 124.7M-parameter Llama-style model on 10B FineWeb-Edu tokens, evaluated on HellaSwag and fine-tuned on SST-5. A third, GPT-2 XL-level track is planned in full and paused.**
+**Learning to train language models from scratch, in two completed tracks on Colab: a 22.7M-parameter Transformer on TinyStories, then a 124.7M-parameter Llama-style model on 10B FineWeb-Edu tokens, evaluated on HellaSwag and fine-tuned on SST-5. A third, GPT-2 XL-level track on Modal restarted in December 2026: planned in full, with its code being written before any GPU run.**
 
 This repository documents my hands-on study of [Stanford CS336: Language Modeling from Scratch](https://cs336.stanford.edu/) and [CMU 11-711: Advanced NLP](https://cmu-l3.github.io/anlp-fall2025/). Rather than only reading about tokenizers, Transformers, and optimization, I wanted to implement the pieces, train real models, examine their outputs, and learn what breaks when an experiment grows.
 
@@ -11,7 +11,7 @@ The work is organized in three tracks:
 flowchart TD
     A["<b>Learn</b> — 22.7M parameters on TinyStories"]
     B["<b>Practice</b> — 124.7M parameters on FineWeb-Edu"]
-    C["<b>Challenge · Paused</b> — ~1–1.4B parameters targeting GPT-2 XL's benchmark performance"]
+    C["<b>Challenge · In progress</b> — ~1–1.4B parameters targeting GPT-2 XL's benchmark performance"]
 
     A --> B --> C
 
@@ -28,7 +28,7 @@ This is a learning and engineering portfolio, not an official reproduction of ei
 | --- | --- | --- | --- |
 | **1. Learn the fundamentals** | 22.7M-parameter Transformer · TinyStories · Colab T4 | **327.68M training tokens; 1.4099 full-split validation loss** (perplexity 4.10) | **Completed** · [results](CS336_Colab/README.md#tinystories) · [model release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/tinystories-v1) |
 | **2. Practice at GPT-2 Small scale** | 124.7M-parameter Llama-style model · FineWeb-Edu · Colab L4 | **10.0B training tokens; 2.984 full-split validation loss** (perplexity 19.8); **31.19% HellaSwag**, against 29.65% for OpenAI's GPT-2 124M; **52.2% SST-5 accuracy** after fine-tuning, the same as GPT-2 124M | **Completed** · [results](CS336_Colab/README.md#fineweb-edu) · releases: [final model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1), [Stage 1 model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1), [SST-5 classifier](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1) |
-| **3. Apply the lessons at a larger scale** | Modern ~1–1.4B-parameter model · multi-GPU training on Modal | **Target:** DCLM CORE ≥ **0.256525**, the published GPT-2 XL reference score | **Paused before its first paid run** · [why](#3-track-3-a-gpt-2-xl-level-model-paused) · [plan](docs/Plan.md) |
+| **3. Apply the lessons at a larger scale** | Modern ~1–1.4B-parameter model · multi-GPU training on Modal | **Target:** DCLM CORE ≥ **0.256525**, the published GPT-2 XL reference score | **Restarted December 19, 2026; code first, no paid run yet** · [why](#3-track-3-a-gpt-2-xl-level-model) · [plan](docs/Plan.md) |
 
 *Validation losses across Tracks 1 and 2 are not directly comparable: the datasets and tokenizers differ. The Track 3 score is a benchmark target, not an achieved result.*
 
@@ -129,15 +129,22 @@ The [SST-5 section of the Colab guide](CS336_Colab/README.md#sst-5-fine-tuning) 
 
 **Explore:** [learning-rate sweep notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_LR_Sweep.ipynb) · [Stage 1 trained notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_1.ipynb) · [Stage 2 trained notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Trained_Stage_2.ipynb) · [sweep metrics](CS336_Colab/FineWebEdu/runs/lr_sweep_v1/sweep_summary.json) · [Stage 1 run metrics](CS336_Colab/FineWebEdu/runs/full_v1/stage1_2.5B/branch_metrics.json) · [Stage 2 run metrics](CS336_Colab/FineWebEdu/runs/full_v1/stage2_10B/main_metrics.json) · [inference comparison notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_Inference_Comparison.ipynb) · [comparison results](CS336_Colab/FineWebEdu/runs/full_v1/inference/summary.csv) · [SST-5 notebook](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuning.ipynb) and [its full run](CS336_Colab/FineWebEdu/CS336_FineWebEdu_Llama124M_SST5_Finetuned.ipynb) · [SST-5 results](CS336_Colab/FineWebEdu/runs/full_v1/sst5/summary.csv) · releases: [final](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1), [Stage 1](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1), [SST-5 classifier](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1) · [full Colab guide](CS336_Colab/README.md#fineweb-edu)
 
-## 3. Track 3: a GPT-2 XL-level model (paused)
+## 3. Track 3: a GPT-2 XL-level model
 
-Track 3 was the next step up: write a modern multi-GPU trainer, train a ~1–1.4B-parameter model on one Modal 8×H100 node until it matches GPT-2 XL's DCLM CORE score (**0.256525**, the reference in nanochat's [GPT-2 speedrun](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md)), then fine-tune it into a small chat model. The plan is complete and costed at **USD 180–290**, in phases that each have a spending cap and a gate. **No Track 3 code exists, and no paid run has started.**
+Track 3 is the next step up: write a modern multi-GPU trainer, train a ~1–1.4B-parameter model on one Modal 8×H100 node until it matches GPT-2 XL's DCLM CORE score (**0.256525**, the reference in nanochat's [GPT-2 speedrun](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md)), then fine-tune it into a small chat model. The plan is costed at **USD 180–265**, with a hard limit of **USD 300**, in phases that each have a spending cap and a gate. **As of December 19, 2026, no Track 3 code exists and no paid run has started.**
 
-**Why it's paused (December 2026): money and time.** GPT-2 XL's score was a learning milestone, not a model I needed. At this budget the result would be a ~1.4B model far weaker than open models of its size: SmolLM2-1.7B, for example, was trained on about a thousand times more tokens than this plan's 8–15B. I can't justify that cost for what the run would teach me right now. The budget goes instead to [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR), a document-OCR vision-language model built on the pretrained SmolLM2-1.7B, which needs both that money and a strong pretrained backbone.
+**Paused, then restarted (December 2026).** On December 6 I paused Track 3 for money and time. GPT-2 XL's score was a learning milestone, not a model I needed. At this budget the result would be a ~1.4B model far weaker than open models of its size: SmolLM2-1.7B, for example, was trained on about a thousand times more tokens than this plan. The money went to [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR) instead.
 
-Track 3 is paused, not dropped. What it would teach, writing multi-GPU training, the Muon optimizer and CORE evaluation, isn't covered by the completed tracks or by SmolOCR, and the plan is ready if the budget allows it later.
+On December 18, Anthropic [announced](https://www.anthropic.com/news/expanding-safeguards-ai-research) that, starting with its next Opus model, Claude will block requests about LLM pretraining data, tokenizers, model architectures, optimizers and scaling, at all model sizes. I build this project with Claude's help, and Track 3 is that kind of work. Its later phases, the long run and its problems, are where I would need the most help. So on December 19 I postponed SmolOCR and moved its USD 300 here, to build Track 3 while that help is available. The model will still be weaker than today's open models of its size. What the work teaches, writing multi-GPU training, the Muon optimizer and CORE evaluation, is still not covered by the completed tracks or by SmolOCR.
 
-**The record:** [Track 3 plan](docs/Plan.md), with why GPT-2 XL, how today's small models compare and the cost model · [research notes](docs/Track3-Research.md), outside findings collected while it is paused · [paid-run checklist](docs/Runbook.md) · [Modal infrastructure journal](docs/cloud-walker-Modal.md) · the [learning log](docs/Learning-Progress.md), which shows how the plan was made and why it was paused.
+**What the restart changed:**
+
+- **Data.** The pretraining data is NVIDIA's ClimbMix, which got nanochat to GPT-2's score about 27% sooner than FineWeb-Edu.
+- **Licence.** ClimbMix is licensed CC BY-NC 4.0, so Track 3's weights will be released under that licence, while the code stays MIT ([data licence](docs/Plan.md#data-licence)).
+- **Recipe.** The tokenizer reserves nanochat's chat tokens. The rehearsal tests a per-head attention gate, and three engineering checks from the [research notes](docs/Track3-Research.md) were added.
+- **Code first.** The code for every phase is written and tested before the first GPU run; only the data preparation, on Modal CPUs, runs before that. A full runbook, a troubleshooting guide and a code walkthrough come with it, so the run can be finished without Claude's help if that help stops partway ([plan](docs/Plan.md#working-without-claude)).
+
+**The record:** [Track 3 plan](docs/Plan.md), with why GPT-2 XL, how today's small models compare and the cost model · [research notes](docs/Track3-Research.md), outside findings and the decisions on them · [paid-run checklist](docs/Runbook.md) · [Modal infrastructure journal](docs/cloud-walker-Modal.md) · the [learning log](docs/Learning-Progress.md), which shows how the plan was made, why it was paused and why it restarted.
 
 ## 4. Why GPT-2, and my understanding of the scaling law
 
@@ -166,7 +173,7 @@ with more than 20 tokens per parameter when overtraining a small model on purpos
 
 - **Track 1** trained on 327.68M tokens (40,000 steps × 32 sequences × 256 tokens), about 14 per parameter, short of the ~454M the rule gives for 22.7M parameters.
 - **Track 2** used the rule to place Stage 1: 20 × 124.7M ≈ 2.49B, so the stable learning rate ran for 2.5B tokens before the Stage 1 decay branch (3.0B in all, 24 per parameter). Stage 2 then overtrained on purpose to 10.0B tokens, 80 per parameter.
-- **Track 3's** classic version would follow the rule: about 30B tokens for a GPT-2 XL-sized model, close to llm.c's 32B. The plan instead follows nanochat's modern recipe, which reaches GPT-2 XL's CORE score with ~8–15B tokens, about 8–10.5 per parameter ([Plan](docs/Plan.md)).
+- **Track 3's** classic version would follow the rule: about 30B tokens for a GPT-2 XL-sized model, close to llm.c's 32B. The plan instead follows nanochat's modern recipe, which reaches GPT-2 XL's CORE score on ClimbMix with ~7–10B tokens, about 8–10 per parameter ([Plan](docs/Plan.md)).
 
 So 20 is a starting point, not a law: it is the compute-optimal ratio for Hoffmann et al.'s recipe and data, and it says nothing about the cost of running the model afterwards. That is why today's small models go far past it: SmolLM2-1.7B was trained on about 6,500 tokens per parameter.
 
@@ -174,25 +181,25 @@ So 20 is a starting point, not a law: it is the compute-optimal ratio for Hoffma
 
 My plan followed GPT-2's ladder: start with a model small enough to understand line by line, move to GPT-2's entry size, then aim at its largest.
 
-| | Track 1 | Track 2 | Track 3 (planned, paused) |
+| | Track 1 | Track 2 | Track 3 (planned) |
 | --- | --- | --- | --- |
 | Parameters | 22.7M | 124.7M | ~1–1.4B, aimed at GPT-2 XL (1.5B) |
-| Training tokens | 327.68M | 10.0B | ~8–15B |
-| Tokens per parameter | 14 | 80 | ~8–10.5 |
-| Training compute, ≈ 6 × parameters × tokens | 4.5 × 10¹⁶ FLOPs | 7.5 × 10¹⁸ FLOPs | ~4.8 × 10¹⁹ – 1.3 × 10²⁰ FLOPs |
-| Hardware and training time | Colab T4, about 2.1 h | Colab L4, 73.9 h | 8×H100, 3–6 h planned (USD 100–200 for the full run) |
+| Training tokens | 327.68M | 10.0B | ~7–10B |
+| Tokens per parameter | 14 | 80 | ~8–10 |
+| Training compute, ≈ 6 × parameters × tokens | 4.5 × 10¹⁶ FLOPs | 7.5 × 10¹⁸ FLOPs | ~4.2 × 10¹⁹ – 8.4 × 10¹⁹ FLOPs |
+| Hardware and training time | Colab T4, about 2.1 h | Colab L4, 73.9 h | 8×H100, 2.2–4.4 h planned (USD 85–170 for the full run) |
 | What the text shows | Grammatical children's stories with continuity slips | Fluent educational prose with confident factual errors | — |
 
 **Ability grew with size.** After 41M tokens, the 22.7M model wrote broken sentences ("The red bird flew fast and the green kite.") and drifted between characters. After 328M tokens it wrote grammatical stories with a clear plot, but it still lost track of details. The 124.7M model writes fluent prose about the topics in its educational web data, yet it makes confident errors of fact and logic, and loops under greedy decoding: its logged sample defines a prime number as a number "divisible by more than 10". Each size step changed the kind of mistake, not only how often it happened.
 
 **Within each size, ability grew with tokens.** Eight times more tokens took Track 1's full-split validation loss from 1.6544 to 1.4099. In Track 2, going from 3.0B to 10.0B tokens took it from 3.126 to 2.984, HellaSwag from 28.62% to 31.19% and the factual probes from 67% to 73% ([checkpoint comparison](#checkpoint-comparison)). The learning-rate decay did much of that work, so the token count is not the only variable. Track 2's 80 tokens per parameter is four times the Chinchilla ratio, and the loss was still falling: training past compute-optimal kept buying a better 124.7M model, as it does for today's small models.
 
-**Compute grew faster than ability.** From 22.7M to 124.7M parameters, the training compute grew about 170 times, but the training time only 35 times, because the L4 is faster than the T4. The step from 124.7M to ~1.4B is only about 6–17 times more compute again, because the plan uses fewer tokens per parameter, but it no longer fits the hardware I had:
+**Compute grew faster than ability.** From 22.7M to 124.7M parameters, the training compute grew about 170 times, but the training time only 35 times, because the L4 is faster than the T4. The step from 124.7M to ~1.4B is only about 6–11 times more compute again, because the plan uses fewer tokens per parameter, but it no longer fits the hardware I had:
 
 - **Memory.** AdamW with FP32 weights, gradients and optimizer state needs about 16 bytes per parameter: about 22 GB for 1.4B parameters, nearly all of an L4's 24 GB before any activations.
-- **Time.** At Track 2's measured L4 speed (about 29 TFLOP/s), the run would take roughly 450–1,200 hours, or 45–120 of my 10-hour Colab sessions.
+- **Time.** At Track 2's measured L4 speed (about 29 TFLOP/s), the run would take roughly 400–800 hours, or 40–80 of my 10-hour Colab sessions.
 
-That is why Track 3 needs a rented 8×H100 node, and why I had to think twice before spending money on it ([why it's paused](#3-track-3-a-gpt-2-xl-level-model-paused)).
+That is why Track 3 needs a rented 8×H100 node, and why I had to think twice before spending money on it ([why I paused it, then restarted it](#3-track-3-a-gpt-2-xl-level-model)).
 
 ### What the journey taught me
 
@@ -208,7 +215,7 @@ Across the completed experiments, the main skills I wanted to practice—and doc
 - **Reproducibility:** recorded model configurations, tokenizer hashes, dataset manifests, training curves, saved notebook outputs, and checksummed model releases with a script that reproduces their validation losses.
 - **Resource decisions:** using Colab T4/L4 where possible, measuring rather than assuming GPU speed, and planning future cloud spending around explicit stop/go checks.
 
-Completed measurements belong to the Colab tracks. Distributed training, the Muon optimizer, CORE evaluation and the larger Modal model belong to the **paused Track 3**: they are planned, not skills I claim to have demonstrated in this repository.
+Completed measurements belong to the Colab tracks. Distributed training, the Muon optimizer, CORE evaluation and the larger Modal model belong to **Track 3, now in progress**: until its runs are done, they are planned, not skills I claim to have demonstrated in this repository.
 
 ## 6. Repository guide
 
@@ -221,7 +228,8 @@ Stanford-CS336-Llama-Adaptation/
 │   ├── TinyStories/                     # 22.7M model: training, trained demo, run metrics
 │   └── FineWebEdu/                      # 124.7M model: LR sweep, Stage 1 and 2, inference comparison, SST-5, run metrics
 ├── docs/
-│   ├── Plan.md                          # Track 3 plan (paused): why GPT-2 XL, recipe, phases, budget
+│   ├── Plan.md                          # Track 3 plan: why GPT-2 XL, recipe, data licence, phases, budget
+│   ├── Track3-Research.md               # Outside findings for Track 3, and the decisions on them
 │   ├── SST5-Plan.md                     # SST-5 fine-tuning plan: methods, settings, hypotheses
 │   ├── Runbook.md                       # Checks for Track 3's paid training runs
 │   ├── Learning-Progress.md             # Chronological experiments and troubleshooting
@@ -240,11 +248,11 @@ For the FineWeb-Edu models, [open the inference comparison notebook in Colab](ht
 
 ## 7. Status and what's next
 
-**This repository is complete at its current scope.** Tracks 1 and 2 are done, with SST-5 fine-tuning as their last experiment, and the three FineWeb-Edu releases (the final model, the Stage 1 model and the SST-5 classifier) each have a CPU check that reproduces their headline number. Small-scale SFT and DPO on the 124.7M model were dropped: post-training belongs with a model large enough for its answers to mean something.
+**Tracks 1 and 2 are complete.** SST-5 fine-tuning was their last experiment, and the three FineWeb-Edu releases (the final model, the Stage 1 model and the SST-5 classifier) each have a CPU check that reproduces their headline number. Small-scale SFT and DPO on the 124.7M model were dropped: post-training belongs with a model large enough for its answers to mean something.
 
-Track 3 is paused ([why](#3-track-3-a-gpt-2-xl-level-model-paused)). If it resumes, it starts here:
+Track 3 restarted on December 19, 2026 ([why](#3-track-3-a-gpt-2-xl-level-model)). Its order of work:
 
-1. **Build the Modal multi-GPU pipeline** behind small, testable milestones; measure actual throughput and cost before committing to a ~1–1.4B training run.
+1. **Write and test the code for every phase first:** the data pipeline, the multi-GPU trainer, evaluation and the post-training code, with the runbook, troubleshooting guide and code walkthrough. Then build the Modal pipeline behind small, testable milestones, and measure actual throughput and cost before committing to the ~1–1.4B training run.
 2. **Post-train the Track 3 model:** supervised fine-tuning into a small chat model, and DPO or RL only if the results and budget justify it, after a short dry run of that code on a tiny model.
 3. **Evaluate honestly** against GPT-2 XL's CORE reference, report additional model behavior and limitations, and publish both successes and unsuccessful attempts.
 
@@ -257,8 +265,8 @@ The broader goal is to understand **how a language model is built, trained, eval
 - [OpenAI GPT-2 paper (2019)](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) and [GPT-2 1.5B release](https://openai.com/index/gpt-2-1-5b-release/) — historical model and release context.
 - [Kaplan et al. (2020), Scaling Laws for Neural Language Models](https://arxiv.org/abs/2001.08361) — loss as a power law in parameters, data and compute, measured on GPT-2's setup.
 - [Hoffmann et al. (2022), Training Compute-Optimal Large Language Models](https://arxiv.org/abs/2203.15556) — why parameter count and training-token budget must be considered together.
-- [Andrej Karpathy's nanochat](https://github.com/karpathy/nanochat) and [GPT-2 benchmark leaderboard](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md) — modern training and CORE evaluation references for the paused third track.
+- [Andrej Karpathy's nanochat](https://github.com/karpathy/nanochat) and [GPT-2 benchmark leaderboard](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md) — modern training and CORE evaluation references for the third track.
 
 This is an independent educational adaptation. The course names and third-party projects are credited as sources of learning and technical reference, not as endorsements of these experiments.
 
-**License:** the code and the released model weights are under the [MIT License](LICENSE). The models are trained on [FineWeb-Edu](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu), which is released under the [ODC-By 1.0 license](https://opendatacommons.org/licenses/by/1-0/) and is also subject to [CommonCrawl's Terms of Use](https://commoncrawl.org/terms-of-use).
+**License:** the code and the model weights released so far (Tracks 1 and 2) are under the [MIT License](LICENSE). The FineWeb-Edu models are trained on [FineWeb-Edu](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu), which is released under the [ODC-By 1.0 license](https://opendatacommons.org/licenses/by/1-0/) and is also subject to [CommonCrawl's Terms of Use](https://commoncrawl.org/terms-of-use). Track 3's weights, once released, will be under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), the licence of their training data, NVIDIA's [ClimbMix](https://huggingface.co/datasets/nvidia/Nemotron-ClimbMix) ([why](docs/Plan.md#data-licence)).

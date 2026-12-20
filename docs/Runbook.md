@@ -258,7 +258,7 @@ Three steps on the node, each a preset of the same launcher ([`track3/modal_trai
 
 1. Phase 5 is finished: `--action status --run full-d24` shows a final checkpoint.
 2. The chat datasets are on the Volume, once, on CPUs: `m run -m track3.modal_data --stage chat-data` (about 1.3 GB into `/vol/chat_data`; every file checked against [`track3/assets/chat_data.json`](../track3/assets/chat_data.json)).
-3. Spending limit: this month's spend so far + about USD 35 (December 20 used about USD 32 at the planning rate; the plan's Phase 6 cap of USD 20 was too low because each SFT call compiles for about 6 minutes). Modal's *spend limit* counts charges after credits. The caps below add up to more than that: they are ceilings, and the pilot's throughput says how close to them the runs will come. If the projection is over, skip `sft-d12` and score ChatCORE on a subset (below).
+3. Spending limit: this month's spend so far + about USD 35 (December 20 billed USD 29.46; the plan's Phase 6 cap of USD 20 was too low because each SFT call compiles for about 6 minutes). Modal's *spend limit* counts charges after credits. The caps below add up to more than that: they are ceilings, and the pilot's throughput says how close to them the runs will come. If the projection is over, skip `sft-d12` and score ChatCORE on a subset (below).
 
 #### The steps
 

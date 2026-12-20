@@ -130,7 +130,7 @@ The full-run estimate becomes USD 85–170 (2.2–4.4 h on ClimbMix). The data (
 | ChatCORE | `ap-chxtNE07vnt28o76OKeDyk` (SFT), `ap-ogQyv5AqplHxHEm7PeW0F3` (DPO) | In parallel, about 6 minutes each, mostly GSM8K's 500 generated answers (about 210 s) and HumanEval (about 105 s) |
 | Exports | `ap-OUfFU9Tghgvy8qGvoAv1rW`, `ap-NjBglda3uQ4qHQrNWmYGaa`, CPU | float16, 2,768,299,869 bytes each, in `/vol/exports/` |
 
-**Measurements.** About USD 32 at the planning rate of USD 38 an hour: SFT about 21 (33 minutes over two calls), DPO about 3, ChatCORE about 8; the CPU steps cost cents. The billed figure is to be read from the usage page. The Volume held 228.3 GiB after the exports, mostly checkpoints.
+**Measurements.** About USD 32 at the planning rate of USD 38 an hour: SFT about 21 (33 minutes over two calls), DPO about 3, ChatCORE about 8; the CPU steps cost cents. **Billed: USD 29.46**, read from the usage page (December total USD 126.64 → 156.10, all of it charges since the USD 30 credit was already spent). Running project total: **USD 156.10 of 300** (USD 126.10 paid after the credit). The Volume held 228.3 GiB after the exports, mostly checkpoints.
 
 **Issues and recovery.**
 - **Caps too tight.** SFT's USD 14 and DPO's USD 4 were sized from step times and left out each call's fixed start-up, about 6 minutes of compiling for SFT. Raised to USD 25 and 6 in `track3/modal_train.py`.

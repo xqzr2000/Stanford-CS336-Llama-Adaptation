@@ -165,7 +165,7 @@ Options: `--run NAME` (another directory), `--max-usd N` (another cap), `--overr
 
 1. The checks in [Before every paid run](#before-every-paid-run). Set the workspace spending limit to this month's spend so far + USD 30 (Phase 3's cap).
 2. The CPU tests pass on the commit you launch: `uv run --locked --extra cpu pytest -q` (0 failed).
-3. The CORE tasks are on the Volume. Once, on CPUs (a few cents): `m run -m track3.modal_data --stage eval-bundle`. It prints the zip's SHA-256 and the bundle's file names; it fails if any file CORE reads differs from [`track3/assets/core_bundle.json`](../track3/assets/core_bundle.json).
+3. The CORE tasks are on the Volume. Once, on CPUs (a few cents): `m run -m track3.modal_data --stage eval-bundle`. It prints the zip's SHA-256 (recorded: `90a7c19e…`) and the bundle's file names; it fails if any file CORE reads differs from [`track3/assets/core_bundle.json`](../track3/assets/core_bundle.json).
 4. The Volume holds Phase 1's data: `m volume ls cs336-track3 climbmix/tokens | grep -c '\.bin'` prints 221 (220 training files and the validation file), the same listing includes `manifest.json`, and `m volume ls cs336-track3 climbmix/tokenizer` shows `tokenizer.json` and `tokenizer_meta.json`.
 
 #### 3a. Smoke run (depth 12, 300 steps, about 10 minutes, at most USD 8)

@@ -138,7 +138,7 @@ def main(
     max_chars: int = MAX_CHARS,
     doc_cap: int = DOC_CAP,
 ):
-    if stage == "eval-bundle":  # Phase 2 part 5: CORE's tasks, about 170 MB; not part of "all"
+    if stage == "eval-bundle":  # Phase 2 part 5: CORE's tasks, a 26 MB zip; not part of "all"
         print("eval bundle on the Volume, all files checked:", eval_bundle.remote())
         return
     if stage not in ("download", "tokenizer", "tokenize", "manifest", "all"):

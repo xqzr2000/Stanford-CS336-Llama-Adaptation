@@ -483,11 +483,11 @@ Notebook section 5, run locally on the CPU (depth 4, real ClimbMix tokens, 20 st
 **Decisions.**
 
 - *nanochat's code, kept line for line where it decides a score,* rather than rewritten: any difference would make our CORE incomparable with the 0.256525 target.
-- *The bundle is downloaded, never committed* (its datasets have their own licences), but every file CORE reads is checked against a recorded SHA-256. The record was taken from a copy of the bundle on Hugging Face, because this session can't reach nanochat's download address; it must be confirmed against nanochat's own download before this part is merged.
+- *The bundle is downloaded, never committed* (its datasets have their own licences), but every file CORE reads is checked against a recorded SHA-256. The record was taken from a copy of the bundle on Hugging Face, because Claude's session can't reach nanochat's download address, then confirmed in Codespaces against nanochat's own download: all 23 files match (zip: 26,060,410 bytes, SHA-256 `90a7c19e…`).
 - *Full CORE at the end, not along the way.* With 500 examples per task, sampling alone moves an accuracy by about ±2 points; nanochat's leaderboard scores every example once, at the end. The presets keep minutes back from the cost cap for it.
 - *pyyaml and jinja2* are now declared dependencies (they were already installed, through other packages).
 
-**Next.** Confirm the bundle record against nanochat's download; then part 6, the SFT and DPO code.
+**Next.** Part 6, the SFT and DPO code.
 
 ## Entry template
 

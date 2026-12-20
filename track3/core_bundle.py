@@ -37,7 +37,10 @@ def download_bundle(dest: str | Path, url: str = BUNDLE_URL) -> Path:
             z.extractall(dest)
     zip_path = dest / "eval_bundle.zip"
     if zip_path.exists():
-        print(f"eval_bundle.zip: {zip_path.stat().st_size:,} bytes, SHA-256 {sha256_file(zip_path)}")
+        digest = sha256_file(zip_path)
+        print(f"eval_bundle.zip: {zip_path.stat().st_size:,} bytes, SHA-256 {digest}")
+        if digest != read_json(MANIFEST)["zip_sha256"]:
+            print("  (not the recorded zip; the files CORE reads are checked next)")
     problems = check_bundle(bundle)
     if problems:
         raise RuntimeError("eval bundle differs from the recorded one:\n" + "\n".join(problems))

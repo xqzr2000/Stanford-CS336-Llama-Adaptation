@@ -1,6 +1,8 @@
 {
   "source": "nanochat eval bundle, https://karpathy-public.s3.us-west-2.amazonaws.com/eval_bundle.zip",
-  "note": "Size and SHA-256 of each file CORE reads, recorded December 19, 2026 from a copy of the bundle (huggingface.co/ttj/nanochat-cache, eval_bundle/). Confirmed against nanochat's own download: pending.",
+  "zip_bytes": 26060410,
+  "zip_sha256": "90a7c19e28ee7a52b4f6e1f87658deb9fde7f63deba2379045bdb1fe9ea5d200",
+  "note": "Size and SHA-256 of each file CORE reads. Recorded December 19, 2026 from a copy of the bundle (huggingface.co/ttj/nanochat-cache, eval_bundle/), then confirmed the same day against nanochat's own download (all 23 files match; the zip's size and SHA-256 above are from that download).",
   "files": {
     "core.yaml": {
       "bytes": 3199,

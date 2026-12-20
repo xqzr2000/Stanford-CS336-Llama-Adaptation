@@ -362,6 +362,33 @@ The 58 tests run in about 7 seconds on a CPU. The nanochat comparison runs only 
 
 **Next.** Part 2: Muon and AdamW, with notebook section 3.
 
+## December 19, 2026 · Phase 2, part 2: Muon and AdamW
+
+**Goal.** Write the optimizer ([`track3/optim.py`](../track3/optim.py)) and its schedules ([`track3/schedule.py`](../track3/schedule.py)) as nanochat has them, and prove they are the same.
+
+**What the optimizer is.** AdamW for the embeddings, output head and scalars; Muon for every matrix in the blocks. nanochat's Muon (commit `92d63d4`) is not the original: it orthogonalises with Polar Express instead of Newton-Schulz, and adds MuonEq, Muon+, NorMuon and cautious weight decay. We keep all of it, as the research notes decided after ApexLM: "keep nanochat's". nanochat also syncs gradients inside the optimizer, sharding its state across GPUs (ZeRO-2 style), instead of using PyTorch's DDP. This part is the single-process maths; part 3 adds the multi-GPU communication.
+
+**The schedules and the depth rules.** For depth 24 they give 2^20 tokens per step (the 1M nanochat uses at depth 24), 6,612 steps, 6.93B tokens, learning rates scaled by √2 and Muon weight decay 0.060.
+
+**Observed.**
+
+| Check | Result |
+| --- | --- |
+| Against nanochat's optimizer | From the same weights, batches and schedule, every parameter identical after each of 6 steps |
+| AdamW | Matches `torch.optim.AdamW` |
+| Orthogonalising | A 100x spread of singular values comes out between 0.3 and 1.2 |
+| First Muon step | Norm exactly lr x sqrt(min(m, n)) |
+| Cautious weight decay | Applied only where the update and the weight have the same sign |
+| Resume | Saving model and optimizer mid-run and restoring them gives bit-identical later steps |
+
+71 CPU tests in about 9 seconds (the nanochat comparisons opt-in, as before).
+
+**A small-scale illustration (notebook section 3).** On the depth-4 model with the same batches and schedule, Muon and AdamW ended 100 CPU steps at a loss of 7.28–7.37, against 7.93–7.97 for AdamW alone, in two runs. Looking for why, the dead MLP neurons turned up: AdamW alone at 3e-3 left 5–43% of some layers' neurons never firing, depending on the batches, and Muon none in any run. An illustration, not a benchmark: the batch is tiny and AdamW was tried at only two learning rates.
+
+**What we learned.** "Muon" now names a family: the nanochat version has five refinements on top of the original, so "we use Muon" says little without the code. Also, a surprising number in a demo (202 of 256 gradient directions exactly zero) was worth chasing before writing around it: it was real (neurons that never fire), not a bug, and it became part of the lesson. And numbers from one small run vary: the notebook text now quotes ranges across runs.
+
+**Next.** Part 3: the data loader over the token files, multi-GPU training with the sharded optimizer, and checkpoints, tested with two CPU processes against one.
+
 ## Entry template
 
 Append a dated entry above this template.

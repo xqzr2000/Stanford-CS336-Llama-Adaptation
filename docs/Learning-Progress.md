@@ -455,6 +455,40 @@ Notebook section 5, run locally on the CPU (depth 4, real ClimbMix tokens, 20 st
 
 **Next.** Part 5, CORE evaluation; then part 6, the SFT and DPO code. The pilot waits for both, as the plan requires all Phase 2 code before the first GPU run.
 
+## December 19, 2026 · Part 4 on Codespaces and Colab: GPU rounding, not a resume bug
+
+**Observed.** Codespaces: 98 passed, 4 skipped (4 min 54 s, against 1 min 44 s on a faster machine). Colab with a T4: all 33 code cells ran; sections 1–4 repeated earlier numbers. Section 5: bits per byte counted 21 bytes for a 21-byte text; the depth-4 run went from 10.40 to about 6.5 in 200 steps (validation 2.168 → 1.997 bits per byte, about 0.16 s a step); the spike guard rolled back once and finished. Stopped at 100 and resumed, the run's losses differed from an unstopped one by up to 3.8e-3.
+
+**Diagnosis.** Two possible causes: GPU rounding, or a checkpoint that restores something only approximately. They give different patterns, so the logs were split at the stop: the two runs already differed at step 11, long before either stopped (largest difference 1.1e-3 over steps 0–99), and the gap grew afterwards (3.8e-3 over steps 100–199). Both runs did identical work before step 100, so only the order of floating-point additions in some GPU kernels can explain it. The resume is exact: on a CPU, where that order is fixed, the tests find no difference at all. The notebook now prints this split and a verdict (PR #34).
+
+**What we learned.** Bit-identical runs are a CPU property. On GPUs, compare curves, and when two runs differ, find the first step where they do: it says which part of the run to suspect.
+
+## December 19, 2026 · Phase 2, part 5: CORE
+
+**Goal.** The score Track 3 is judged by, computed exactly as nanochat computes it ([`track3/core_eval.py`](../track3/core_eval.py)), with its tasks downloaded and checked ([`track3/core_bundle.py`](../track3/core_bundle.py)), and run by the trainer at the end of the rehearsal and the full run.
+
+**What CORE is.** 22 tasks from the DCLM paper, scored from the model's next-token losses with nothing sampled: multiple choice (lowest mean loss over each answer's tokens), schema (which context makes the shared ending likeliest) and exact-match language modelling (every answer token must be the top prediction). Each accuracy is centered so chance scores 0, and CORE is their mean. 91,037 examples in all.
+
+**Observed.**
+
+| Check | Result |
+| --- | --- |
+| Against nanochat's code, on its bundle | Identical prompts, token positions, losses and answers on all 22 tasks (5 examples each, a depth-2 model) |
+| Known answers | A model that always predicts the next token gets every exact-match answer; one that always expects " cat" picks " cat" exactly when it is right |
+| Centering and the mean | Match the formula |
+| 1 process against 2 (torchrun, from a checkpoint) | Identical results |
+| A changed task file | Training refuses to start, before step 0 |
+| Notebook section 6 (CPU, section 5's depth-4 model, 8 tasks × 100 examples) | CORE −0.05, at chance as expected; OpenBookQA 0.11 against a 0.25 chance shows a small model's word preferences can work against the right answers |
+
+**Decisions.**
+
+- *nanochat's code, kept line for line where it decides a score,* rather than rewritten: any difference would make our CORE incomparable with the 0.256525 target.
+- *The bundle is downloaded, never committed* (its datasets have their own licences), but every file CORE reads is checked against a recorded SHA-256. The record was taken from a copy of the bundle on Hugging Face, because Claude's session can't reach nanochat's download address, then confirmed in Codespaces against nanochat's own download: all 23 files match (zip: 26,060,410 bytes, SHA-256 `90a7c19e…`).
+- *Full CORE at the end, not along the way.* With 500 examples per task, sampling alone moves an accuracy by about ±2 points; nanochat's leaderboard scores every example once, at the end. The presets keep minutes back from the cost cap for it.
+- *pyyaml and jinja2* are now declared dependencies (they were already installed, through other packages).
+
+**Next.** Part 6, the SFT and DPO code.
+
 ## Entry template
 
 Append a dated entry above this template.

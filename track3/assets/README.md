@@ -1,4 +1,4 @@
-# Track 3 Phase 1 results
+# Track 3 assets
 
 The small files from the Phase 1 run on Modal (December 19, 2026, app `ap-zRtcmIOc0Rsj44VnDHKwCV`), copied from the Volume `cs336-track3`. The token files themselves (20.47 GB) stay on the Volume.
 
@@ -8,6 +8,12 @@ The small files from the Phase 1 run on Modal (December 19, 2026, app `ap-zRtcmI
 | `tokenizer/tokenizer_meta.json` | Vocabulary size, special-token IDs and the SHA-256 of `tokenizer.json` (`1b835ca8…`) |
 | `tokenizer/training.json` | What the tokenizer learned from (2B characters of shards 0–11) and its check results |
 | `climbmix_manifest.json` | Every token file on the Volume (220 training shards, 11,851,623,260 tokens, and the validation shard), with its SHA-256, token and document counts, and its source shard's SHA-256. Updated after 30 shards were added (app `ap-Zcy7743jODSS182a6bgC8e`) |
+
+Also here, for Phase 2's CORE evaluation:
+
+| File | What it is |
+| --- | --- |
+| `core_bundle.json` | The size and SHA-256 of each of the 23 files CORE reads from nanochat's eval bundle (the task list, the chance baselines and 21 task files). The bundle itself is downloaded at run time, not committed; `track3.core_bundle.check_bundle` compares it with this record |
 
 Load the tokenizer with:
 

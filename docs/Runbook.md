@@ -140,6 +140,7 @@ m run --detach -m track3.modal_train --preset smoke                 # starts it;
 m app logs ap-APP_ID                                                # follow it
 m run -m track3.modal_train --action status --run smoke-d12         # last steps, validation, checkpoints, summary
 m run -m track3.modal_train --action stop --run smoke-d12           # stop cleanly: checkpoint, validation, exit
+m run -m track3.modal_train --action core --run smoke-d12           # CORE on the run's latest checkpoint, 8 GPUs
 m volume get cs336-track3 runs/smoke-d12/metrics.jsonl metrics.jsonl  # the whole log, for plotting
 ```
 
@@ -147,14 +148,14 @@ m volume get cs336-track3 runs/smoke-d12/metrics.jsonl metrics.jsonl  # the whol
 
 | Preset | Run name | What | Cap per call (USD) |
 | --- | --- | --- | ---: |
-| `smoke` | `smoke-d12` | Depth 12: 300 of its 1,995 steps | 8 |
-| `pilot` | `pilot-d24` | Depth 24: two calls, stopping at step 100 and resuming to 200 | 10 each |
-| `rehearsal` | `rehearsal-d12-gate-off` | Depth 12, the whole schedule (1.05B tokens) | 17 |
-| `full` | `full-d24` | Depth 24, the whole schedule (6,612 steps, 6.93B tokens) | 170 |
+| `smoke` | `smoke-d12` | Depth 12: 300 of its 1,995 steps, then CORE on 50 examples per task | 8 |
+| `pilot` | `pilot-d24` | Depth 24: two calls, stopping at step 100 and resuming to 200; no CORE | 10 each |
+| `rehearsal` | `rehearsal-d12-gate-off` | Depth 12, the whole schedule (1.05B tokens), then the full CORE | 17 |
+| `full` | `full-d24` | Depth 24, the whole schedule (6,612 steps, 6.93B tokens), then the full CORE | 170 |
 
 Options: `--run NAME` (another directory), `--max-usd N` (another cap), `--overrides '{"key": value}'` (any [`TrainConfig`](../track3/config.py) field, such as `{"device_batch_size": 8}`). The launcher checks the settings on your machine before anything is billed.
 
-**What the cap means.** It is converted into a time limit for one call, 90% of `cap ÷ USD 38 × 60` minutes, counted from when training code starts. At the limit, the trainer saves, evaluates and exits. Container start-up and image pulls come before that clock, so the bill can run a little over; the 10% margin is for that, the final checkpoint and evaluation. **The cap is per call:** a resumed run gets a fresh one. The workspace spending limit is the hard stop.
+**What the cap means.** It is converted into a time limit for one call, 90% of `cap ÷ USD 38 × 60` minutes, minus a reserve for the final CORE (1 minute for the smoke run, 8 for the rehearsal, 10 for the full run), counted from when training code starts. At the limit, the trainer saves, evaluates and exits. Container start-up and image pulls come before that clock, so the bill can run a little over; the 10% margin is for that, the final checkpoint and evaluation. **The cap is per call:** a resumed run gets a fresh one. The workspace spending limit is the hard stop.
 
 **Costs in the log.** Each step line shows `~USD`, the cost of the training steps so far at USD 38 an hour. It leaves out start-up, compiling, checkpoints and evaluation; the bill is in Modal's *Usage* page.
 
@@ -164,7 +165,8 @@ Options: `--run NAME` (another directory), `--max-usd N` (another cap), `--overr
 
 1. The checks in [Before every paid run](#before-every-paid-run). Set the workspace spending limit to this month's spend so far + USD 30 (Phase 3's cap).
 2. The CPU tests pass on the commit you launch: `uv run --locked --extra cpu pytest -q` (0 failed).
-3. The Volume holds Phase 1's data: `m volume ls cs336-track3 climbmix/tokens | grep -c '\.bin'` prints 221 (220 training files and the validation file), the same listing includes `manifest.json`, and `m volume ls cs336-track3 climbmix/tokenizer` shows `tokenizer.json` and `tokenizer_meta.json`.
+3. The CORE tasks are on the Volume. Once, on CPUs (a few cents): `m run -m track3.modal_data --stage eval-bundle`. It prints the zip's SHA-256 (recorded: `90a7c19e…`) and the bundle's file names; it fails if any file CORE reads differs from [`track3/assets/core_bundle.json`](../track3/assets/core_bundle.json).
+4. The Volume holds Phase 1's data: `m volume ls cs336-track3 climbmix/tokens | grep -c '\.bin'` prints 221 (220 training files and the validation file), the same listing includes `manifest.json`, and `m volume ls cs336-track3 climbmix/tokenizer` shows `tokenizer.json` and `tokenizer_meta.json`.
 
 #### 3a. Smoke run (depth 12, 300 steps, about 10 minutes, at most USD 8)
 
@@ -172,7 +174,7 @@ Options: `--run NAME` (another directory), `--max-usd N` (another cap), `--overr
 m run --detach -m track3.modal_train --preset smoke
 ```
 
-What you should see in the log, in order: the image build (first time only, a few minutes, not on the GPUs); `nvidia-smi` listing 8 × `NVIDIA H100 80GB HBM3`; `FlashAttention-3 against PyTorch attention, largest difference by window: {...}`; the model line (`depth 12: 286M parameters`, `1995 steps of 524,288 tokens`, `8 processes x 1 passes x 32 x 2048`); a slow step 0 (compiling, a minute or two); then steady steps.
+What you should see in the log, in order: the image build (first time only, a few minutes, not on the GPUs); `nvidia-smi` listing 8 × `NVIDIA H100 80GB HBM3`; `FlashAttention-3 against PyTorch attention, largest difference by window: {...}`; the model line (`depth 12: 286M parameters`, `1995 steps of 524,288 tokens`, `8 processes x 1 passes x 32 x 2048`); a slow step 0 (compiling, a minute or two); then steady steps. At step 300: a checkpoint, validation bits per byte, then 22 CORE lines (50 examples per task) and `CORE 0.0…`: near zero after 300 steps, which is expected; this only tests that CORE runs on the node. Note how long the 22 lines take.
 
 #### 3b. Pilot (depth 24, 200 steps over two calls, at most USD 20)
 
@@ -192,6 +194,7 @@ The first call trains steps 0–99 and stops with `max_steps`; the second starts
 | No recompiles | After the first 20 steps, no step marked `SLOW STEP` except right after an evaluation or checkpoint | Log (`slow_step` in `metrics.jsonl`) |
 | **Throughput (the gate)** | Pilot, median step time ≤ 2.18 s, i.e. ≥ 480,000 tokens/s: the full run's 6.93B tokens then take ≤ 4.0 h of steps, USD 153 at USD 38/h, leaving room for start-up, compiling, checkpoints and evaluation inside the USD 170 expected maximum | `median_step_seconds` in the pilot's summaries |
 | Memory | Pilot `peak_memory_gb` below 75 (of 80) | `summary.json` |
+| CORE runs on the node | The smoke run ends with 22 task lines and a CORE line, and `summary.json` has `core` | Log, `summary.json` |
 | Resume across calls | The second pilot call starts at step 100 (`starting at step 100`), and its first losses continue the first call's curve | Log |
 | Cost | Smoke + pilot billed ≤ USD 30 | Modal's *Usage* page |
 
@@ -209,6 +212,8 @@ For reference: nanochat's depth-24 ClimbMix runs take 1.65–2.02 h on 8×H100, 
 | `STALL` and exit code 3 | A process hung, often a collective | Relaunch the same command; it resumes. If it happens again at the same step, stop and look at the log before relaunching. |
 | `SPIKE GUARD` | NaN or a jump in the loss | It rolls back on its own. After 3 rollbacks the run stops: check the learning rates in `launch.json` against the plan before relaunching. |
 | Throughput below the gate | | Don't start Phase 5. Options from the plan: a smaller depth, fewer tokens, or fp8. |
+| `eval bundle differs from the recorded one` (at start-up) | The bundle on the Volume changed or was damaged | Run `--stage eval-bundle` again; if it still differs, compare the printed SHA-256 values with `track3/assets/core_bundle.json` and record what changed before touching the record. |
+| `sequence of N tokens exceeds the RoPE table` during CORE | A prompt longer than 10 × the training sequence length | Not expected at sequence length 2,048 (the longest CORE prompt is about 3,600 tokens). If it happens, note the task; `track3/model.py` sets the table's length. |
 
 #### Record
 
@@ -222,7 +227,16 @@ m run --detach -m track3.modal_train --preset rehearsal
 m run --detach -m track3.modal_train --preset rehearsal --run rehearsal-d12-gate-on --overrides '{"head_gate": true}'
 ```
 
-Run the second only if the first cost at most half of Phase 4's USD 35 cap ([plan](Plan.md#phases-gates-and-spending-caps)). Compare the two at equal cost and after the learning-rate decay, by final validation bits per byte now and by CORE once part 5's evaluation is in. Pass/fail numbers arrive with part 5.
+Run the second only if the first cost at most half of Phase 4's USD 35 cap ([plan](Plan.md#phases-gates-and-spending-caps)). Each ends with CORE on all 91,037 examples; the time it takes is the number to carry into Phase 5's budget.
+
+| Check | Pass |
+| --- | --- |
+| The schedule behaves | `lrm` 1.0 after step 40, falling over the last 65% of steps to 0.05; no rollbacks |
+| It learns | Validation bits per byte falls at every evaluation, and fastest during the decay |
+| CORE | Clearly above zero (at least 0.05, several times the noise from sampling) and recorded with its 22 task scores. There is no published depth-12 ClimbMix figure to match; for scale, nanochat's log reports about 0.155 at depth 16 (an older version of its code) and 0.199 at depth 18, both trained on FineWeb-EDU, so expect less than those |
+| Gate on or off | Keep the head gate only if the gate-on run beats gate-off on final validation bits per byte at equal cost. CORE differences smaller than about 0.01 are within the run-to-run spread and don't count |
+
+If a rehearsal run stops at its cap before finishing, score it with `--action core --run NAME` and record that the schedule didn't complete.
 
 ### Phase 5 · Full run
 
@@ -230,7 +244,7 @@ Run the second only if the first cost at most half of Phase 4's USD 35 cap ([pla
 m run --detach -m track3.modal_train --preset full --max-usd <the pilot's projection, at most 170>
 ```
 
-Checkpoints every 30 minutes (one rolling copy, plus the final one), validation every 250 steps. The stop rule is the cost cap. More with part 5 (CORE) and after the pilot.
+Checkpoints every 30 minutes (one rolling copy, plus the final one), validation every 250 steps, and CORE on every example at the end, as nanochat's leaderboard does it. The stop rule is the cost cap. If the cap stops the run before the schedule ends, the final checkpoint is still scored: `m run -m track3.modal_train --action core --run full-d24`. The target is CORE above 0.256525 (GPT-2 XL); one run, one score ([plan](Plan.md#cost-model)).
 
 ## Recover from a failed or interrupted job
 

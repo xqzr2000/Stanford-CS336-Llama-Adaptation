@@ -11,6 +11,7 @@ phase, the numbers that mean pass or fail, and what to do when one fails.
 
     m run -m track3.modal_train --action stop --run pilot-d24           # stop cleanly, with a checkpoint
     m run -m track3.modal_train --action status --run pilot-d24         # summary and the last metrics
+    m run -m track3.modal_train --action core --run full-d24            # CORE on the latest checkpoint
 
 Each run lives in ``/vol/runs/<run>`` on the Volume: ``checkpoints/``,
 ``metrics.jsonl``, ``summary.json`` and the config it ran with. Starting a run
@@ -45,6 +46,7 @@ VOLUME_NAME = "cs336-track3"
 VOL = "/vol"
 TOKENS = f"{VOL}/climbmix/tokens"
 TOKENIZER = f"{VOL}/climbmix/tokenizer"
+EVAL_BUNDLE = f"{VOL}/eval_bundle"  # put there by: m run -m track3.modal_data --stage eval-bundle
 RUNS = f"{VOL}/runs"
 GPU = "H100!:8"
 N_GPUS = 8
@@ -59,21 +61,26 @@ BASE = {
 }
 
 # run: the default run name; calls: max_steps for each call in turn (None = to the end
-# or the cap); max_usd: the cost cap per call. See docs/Plan.md for each phase.
+# or the cap); max_usd: the cost cap per call; reserve_minutes: kept back from the cap
+# for the final CORE evaluation. See docs/Plan.md for each phase.
 PRESETS = {
     # Phase 3 a: does everything work on the node? Depth 12, 300 of its 1,995 steps, about 10 minutes.
-    "smoke": {"run": "smoke-d12", "calls": [300], "max_usd": 8.0,
-              "config": {"depth": 12, "device_batch_size": 32, "eval_every": 100, "checkpoint_minutes": 5}},
+    # Ends with CORE on 50 examples per task, to test that path on the node.
+    "smoke": {"run": "smoke-d12", "calls": [300], "max_usd": 8.0, "reserve_minutes": 1,
+              "config": {"depth": 12, "device_batch_size": 32, "eval_every": 100, "checkpoint_minutes": 5,
+                         "core_bundle": EVAL_BUNDLE, "core_final_max_per_task": 50}},
     # Phase 3 b: 200 steps at the target depth, stopped and resumed across two calls,
     # to measure throughput, MFU and memory, and project the full run's cost.
-    "pilot": {"run": "pilot-d24", "calls": [100, 200], "max_usd": 10.0,
+    "pilot": {"run": "pilot-d24", "calls": [100, 200], "max_usd": 10.0, "reserve_minutes": 0,
               "config": {"depth": 24, "device_batch_size": 16, "eval_every": 100, "checkpoint_minutes": 1e9}},
-    # Phase 4: depth 12, the whole schedule; run twice, head gate off then on.
-    "rehearsal": {"run": "rehearsal-d12-gate-off", "calls": [None], "max_usd": 17.0,
-                  "config": {"depth": 12, "device_batch_size": 32, "eval_every": 250, "checkpoint_minutes": 20}},
+    # Phase 4: depth 12, the whole schedule, ending with the full CORE; run twice, head gate off then on.
+    "rehearsal": {"run": "rehearsal-d12-gate-off", "calls": [None], "max_usd": 17.0, "reserve_minutes": 8,
+                  "config": {"depth": 12, "device_batch_size": 32, "eval_every": 250, "checkpoint_minutes": 20,
+                             "core_bundle": EVAL_BUNDLE}},
     # Phase 5: depth 24 to GPT-2 XL's CORE. Set --max-usd from the pilot's projection.
-    "full": {"run": "full-d24", "calls": [None], "max_usd": 170.0,
-             "config": {"depth": 24, "device_batch_size": 16, "eval_every": 250, "checkpoint_minutes": 30}},
+    "full": {"run": "full-d24", "calls": [None], "max_usd": 170.0, "reserve_minutes": 10,
+             "config": {"depth": 24, "device_batch_size": 16, "eval_every": 250, "checkpoint_minutes": 30,
+                        "core_bundle": EVAL_BUNDLE}},
 }
 
 
@@ -84,8 +91,11 @@ def build_configs(preset: str, run: str = "", overrides: dict | None = None, max
     p = PRESETS[preset]
     run = run or p["run"]
     usd = max_usd if max_usd > 0 else p["max_usd"]
-    # Keep ~10% of the cap for container start, the final checkpoint and evaluation.
-    minutes = 0.9 * usd / USD_PER_HOUR * 60
+    # Keep ~10% of the cap for container start, the final checkpoint and evaluation,
+    # and the preset's reserve for CORE.
+    minutes = 0.9 * usd / USD_PER_HOUR * 60 - p["reserve_minutes"]
+    if minutes <= 0:
+        raise ValueError(f"a cap of USD {usd} leaves no time to train")
     configs = []
     for max_steps in p["calls"]:
         cfg = {**BASE, **p["config"], "run": run, "out_dir": f"{RUNS}/{run}", "time_limit_minutes": minutes,
@@ -99,7 +109,8 @@ app = modal.App(APP_NAME)
 gpu_image = (
     modal.Image.debian_slim(python_version="3.12")
     .uv_pip_install("torch==2.8.0", index_url="https://download.pytorch.org/whl/cu128")
-    .uv_pip_install("numpy==2.5.4", "pyarrow==22.0.0", "tokenizers==0.23.3", "kernels==0.19.3")
+    .uv_pip_install("numpy==2.5.4", "pyarrow==22.0.0", "tokenizers==0.23.3", "pyyaml==6.0.3", "jinja2==3.1.6",
+                    "kernels==0.19.3")
     .env({"HF_HUB_DISABLE_TELEMETRY": "1", "PYTHONUNBUFFERED": "1"})
     .add_local_python_source("track3")
 )
@@ -139,6 +150,22 @@ def train(cfg: dict) -> dict:
     return summary
 
 
+@app.function(image=gpu_image, gpu=GPU, volumes={VOL: volume}, timeout=2 * 60 * 60, retries=0)
+def core(run: str, max_per_task: int = -1, step: int = -1) -> dict:
+    """CORE on a run's latest checkpoint (or ``step``), on 8 GPUs; writes core_step_NNNNNN.json."""
+    ckpts = Path(RUNS) / run / "checkpoints"
+    name = f"step_{step:06d}" if step >= 0 else (ckpts / "LATEST").read_text().strip()
+    out = Path(RUNS) / run / f"core_{name}.json"
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
+    cmd = [sys.executable, "-m", "torch.distributed.run", "--standalone", f"--nproc_per_node={N_GPUS}",
+           "-m", "track3.core_eval", "--checkpoint", str(ckpts / name), "--bundle", EVAL_BUNDLE,
+           "--tokenizer", TOKENIZER, "--max-per-task", str(max_per_task), "--attention-backend", "fa3",
+           "--out", str(out)]
+    subprocess.run(cmd, env=env, check=True)
+    volume.commit()
+    return json.loads(out.read_text())
+
+
 @app.function(image=cpu_image, timeout=CALL_TIMEOUT)
 def driver(configs: list[dict]) -> list[dict]:
     """Runs a preset's calls one after another, in the cloud, so --detach can close your terminal."""
@@ -169,7 +196,8 @@ def status(run: str, last: int = 5) -> dict:
 
 
 @app.local_entrypoint()
-def main(preset: str = "smoke", run: str = "", action: str = "train", overrides: str = "", max_usd: float = 0.0):
+def main(preset: str = "smoke", run: str = "", action: str = "train", overrides: str = "", max_usd: float = 0.0,
+         max_per_task: int = -1, step: int = -1):
     if action == "stop":
         name = run or PRESETS[preset]["run"]
         control[f"stop:{name}"] = True
@@ -178,8 +206,12 @@ def main(preset: str = "smoke", run: str = "", action: str = "train", overrides:
     if action == "status":
         print(json.dumps(status.remote(run or PRESETS[preset]["run"]), indent=2))
         return
+    if action == "core":
+        res = core.remote(run or PRESETS[preset]["run"], max_per_task, step)
+        print(json.dumps({k: res[k] for k in ("checkpoint", "step", "core", "max_per_task")}, indent=2))
+        return
     if action != "train":
-        raise ValueError("--action is train, stop or status")
+        raise ValueError("--action is train, stop, status or core")
     configs = build_configs(preset, run, json.loads(overrides) if overrides else None, max_usd)
     first = configs[0]
     print(f"{preset}: run {first['run']}, depth {first['depth']}, {len(configs)} call(s), "
@@ -187,5 +219,5 @@ def main(preset: str = "smoke", run: str = "", action: str = "train", overrides:
           f"({first['time_limit_minutes']:.0f} min of training)")
     for summary in driver.remote(configs):
         print(json.dumps({k: summary.get(k) for k in ("run", "step", "finished", "stop_reason", "val_bpb",
-                                                      "median_step_seconds", "peak_memory_gb",
+                                                      "core", "median_step_seconds", "peak_memory_gb",
                                                       "wall_seconds_this_call")}, indent=2))

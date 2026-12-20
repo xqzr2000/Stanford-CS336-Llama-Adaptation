@@ -102,3 +102,17 @@ def load(path: str | os.PathLike, model, optimizer=None) -> tuple[dict, dict]:
     if optimizer is not None:
         optimizer.load_state_dict(torch.load(path / f"optim_rank{rank}.pt", map_location=device, weights_only=True))
     return meta, read_json(path / f"loader_rank{rank}.json")
+
+
+def load_model(path: str | os.PathLike, device="cpu", attention_backend: str = "sdpa"):
+    """The model alone, for evaluation: any number of processes, no optimizer or loader state.
+
+    Returns (model, meta). The model is built from the config saved in the checkpoint.
+    """
+    from track3.model import GPTConfig, build_model  # here, so checkpoint.py stays light
+
+    path = Path(path)
+    meta = read_json(path / "meta.json")
+    model = build_model(GPTConfig(**meta["config"]), device=device, seed=None, attention_backend=attention_backend)
+    model.load_state_dict(torch.load(path / "model.pt", map_location=device, weights_only=True))
+    return model, meta

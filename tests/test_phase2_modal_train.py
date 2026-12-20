@@ -39,6 +39,8 @@ def test_presets_are_valid_trainer_configs(preset):
         assert c["attention_backend"] == "fa3" and c["compile"] and c["compute_dtype"] == "bfloat16"
         usd = c["time_limit_minutes"] / 60 * modal_train.USD_PER_HOUR
         assert usd < modal_train.PRESETS[preset]["max_usd"]
+        # CORE runs at the end of the smoke, rehearsal and full runs, on the bundle the data app puts there
+        assert (c.get("core_bundle") == modal_train.EVAL_BUNDLE) == (preset != "pilot")
 
 
 def test_pilot_resumes_across_two_calls():
@@ -51,7 +53,7 @@ def test_overrides_run_names_and_caps():
     (c,) = modal_train.build_configs("rehearsal", run="rehearsal-d12-gate-on", overrides={"head_gate": True},
                                      max_usd=19)
     assert c["head_gate"] and c["out_dir"].endswith("rehearsal-d12-gate-on")
-    assert c["time_limit_minutes"] == pytest.approx(0.9 * 19 / 38 * 60)
+    assert c["time_limit_minutes"] == pytest.approx(0.9 * 19 / 38 * 60 - 8)  # 8 minutes kept for CORE
     with pytest.raises(ValueError, match="unknown config keys"):
         modal_train.build_configs("smoke", overrides={"head_gates": True})
     with pytest.raises(ValueError, match="unknown preset"):

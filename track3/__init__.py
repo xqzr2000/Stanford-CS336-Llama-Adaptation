@@ -22,6 +22,8 @@ Phase 2 (training) modules:
     train         one optimizer step with gradient accumulation
     config        a run's settings (TrainConfig), importable without PyTorch
     evaluate      validation bits per byte
+    core_bundle   nanochat's CORE tasks: download and check (no PyTorch)
+    core_eval     CORE, as nanochat computes it
     trainer       the training loop: logging, evaluation, checkpoints, stops and guards
     modal_train   Phases 3-5 on Modal: one 8xH100 node per call, one preset per phase
 """

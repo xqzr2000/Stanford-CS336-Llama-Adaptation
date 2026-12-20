@@ -12,6 +12,10 @@ phase, the numbers that mean pass or fail, and what to do when one fails.
     m run -m track3.modal_train --action stop --run pilot-d24           # stop cleanly, with a checkpoint
     m run -m track3.modal_train --action status --run pilot-d24         # summary and the last metrics
     m run -m track3.modal_train --action core --run full-d24            # CORE on the latest checkpoint
+    m run --detach -m track3.modal_train --preset sft                   # Phase 6: SFT of full-d24
+    m run --detach -m track3.modal_train --preset dpo                   # Phase 6: DPO of sft-d24
+    m run -m track3.modal_train --action chatcore --run sft-d24         # ChatCORE on all problems
+    m run -m track3.modal_train --action export --run dpo-d24           # float16 for a T4, /vol/exports/dpo-d24
 
 Each run lives in ``/vol/runs/<run>`` on the Volume: ``checkpoints/``,
 ``metrics.jsonl``, ``summary.json`` and the config it ran with. Starting a run
@@ -39,7 +43,7 @@ from pathlib import Path
 
 import modal
 
-from track3.config import TrainConfig
+from track3.config import DPOConfig, SFTConfig, TrainConfig
 
 APP_NAME = "cs336-track3-train"
 VOLUME_NAME = "cs336-track3"
@@ -48,6 +52,8 @@ TOKENS = f"{VOL}/climbmix/tokens"
 TOKENIZER = f"{VOL}/climbmix/tokenizer"
 EVAL_BUNDLE = f"{VOL}/eval_bundle"  # put there by: m run -m track3.modal_data --stage eval-bundle
 RUNS = f"{VOL}/runs"
+CHAT_DATA = f"{VOL}/chat_data"  # put there by: m run -m track3.modal_data --stage chat-data
+EXPORTS = f"{VOL}/exports"
 GPU = "H100!:8"
 N_GPUS = 8
 USD_PER_HOUR = 38.0  # docs/Plan.md's planning number for the node, CPU and memory included
@@ -60,9 +66,14 @@ BASE = {
     "compute_dtype": "bfloat16", "usd_per_hour": USD_PER_HOUR, "stall_seconds": 900,
 }
 
-# run: the default run name; calls: max_steps for each call in turn (None = to the end
-# or the cap); max_usd: the cost cap per call; reserve_minutes: kept back from the cap
-# for the final CORE evaluation. See docs/Plan.md for each phase.
+# Phase 6 presets start from another run's checkpoints and train on the chat data.
+CHAT_BASE = {"tokenizer_dir": TOKENIZER, "data_dir": CHAT_DATA, "attention_backend": "fa3",
+             "usd_per_hour": USD_PER_HOUR, "stall_seconds": 900}
+MODULES = {"track3.trainer": (TrainConfig, BASE), "track3.sft": (SFTConfig, CHAT_BASE), "track3.dpo": (DPOConfig, CHAT_BASE)}
+
+# run: the default run name; module: what the call runs (default track3.trainer); calls:
+# max_steps for each call in turn (None = to the end or the cap); max_usd: the cost cap per
+# call; reserve_minutes: kept back from the cap for the final evaluation. See docs/Plan.md.
 PRESETS = {
     # Phase 3 a: does everything work on the node? Depth 12, 300 of its 1,995 steps, about 10 minutes.
     # Ends with CORE on 50 examples per task, to test that path on the node.
@@ -81,11 +92,23 @@ PRESETS = {
     "full": {"run": "full-d24", "calls": [None], "max_usd": 170.0, "reserve_minutes": 10,
              "config": {"depth": 24, "device_batch_size": 16, "eval_every": 250, "checkpoint_minutes": 30,
                         "core_bundle": EVAL_BUNDLE}},
+    # Phase 6 (optional first step): SFT of the depth-12 rehearsal model, to test SFT on the node cheaply.
+    "sft-d12": {"run": "sft-d12", "module": "track3.sft", "calls": [None], "max_usd": 5.0, "reserve_minutes": 3,
+                "config": {"base_checkpoint": f"{RUNS}/rehearsal-d12-gate-off/checkpoints", "compile": True,
+                           "device_batch_size": 32, "total_batch_size": 524288, "checkpoint_minutes": 1e9}},
+    # Phase 6: SFT of the full run, nanochat's mix, one pass; ChatCORE every 200 steps and at the end.
+    "sft": {"run": "sft-d24", "module": "track3.sft", "calls": [None], "max_usd": 14.0, "reserve_minutes": 5,
+            "config": {"base_checkpoint": f"{RUNS}/full-d24/checkpoints", "compile": True,
+                       "device_batch_size": 16, "total_batch_size": 1048576, "checkpoint_minutes": 30}},
+    # Phase 6: DPO of the SFT model on 20,000 UltraFeedback pairs.
+    "dpo": {"run": "dpo-d24", "module": "track3.dpo", "calls": [None], "max_usd": 4.0, "reserve_minutes": 1,
+            "config": {"base_checkpoint": f"{RUNS}/sft-d24/checkpoints", "pairs_per_device": 4,
+                       "pairs_per_step": 64, "checkpoint_minutes": 1e9}},
 }
 
 
 def build_configs(preset: str, run: str = "", overrides: dict | None = None, max_usd: float = 0.0) -> list[dict]:
-    """The trainer config for each call of a preset (checked against TrainConfig)."""
+    """The config for each call of a preset (checked against its module's config class)."""
     if preset not in PRESETS:
         raise ValueError(f"unknown preset {preset!r}; choose from {sorted(PRESETS)}")
     p = PRESETS[preset]
@@ -97,10 +120,11 @@ def build_configs(preset: str, run: str = "", overrides: dict | None = None, max
     if minutes <= 0:
         raise ValueError(f"a cap of USD {usd} leaves no time to train")
     configs = []
+    config_cls, base = MODULES[p.get("module", "track3.trainer")]
     for max_steps in p["calls"]:
-        cfg = {**BASE, **p["config"], "run": run, "out_dir": f"{RUNS}/{run}", "time_limit_minutes": minutes,
+        cfg = {**base, **p["config"], "run": run, "out_dir": f"{RUNS}/{run}", "time_limit_minutes": minutes,
                "max_steps": -1 if max_steps is None else max_steps, **(overrides or {})}
-        TrainConfig.from_dict(cfg)  # fail here, on your machine, not on the paid node
+        config_cls.from_dict(cfg)  # fail here, on your machine, not on the paid node
         configs.append(cfg)
     return configs
 
@@ -120,8 +144,8 @@ control = modal.Dict.from_name(CONTROL, create_if_missing=True)
 
 
 @app.function(image=gpu_image, gpu=GPU, volumes={VOL: volume}, timeout=CALL_TIMEOUT, retries=0)
-def train(cfg: dict) -> dict:
-    """One call: start 8 training processes with torchrun and watch them."""
+def train(cfg: dict, module: str = "track3.trainer") -> dict:
+    """One call: start 8 processes of ``module`` (trainer, sft or dpo) with torchrun and watch them."""
     out = Path(cfg["out_dir"])
     out.mkdir(parents=True, exist_ok=True)
     (out / "STOP").unlink(missing_ok=True)  # a stop request belongs to the call it was made for
@@ -131,7 +155,7 @@ def train(cfg: dict) -> dict:
     print(subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"],
                          capture_output=True, text=True).stdout, flush=True)
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
-    cmd = [sys.executable, "-m", "torch.distributed.run", "--standalone", f"--nproc_per_node={N_GPUS}", "-m", "track3.trainer", "--config", str(config_path)]
+    cmd = [sys.executable, "-m", "torch.distributed.run", "--standalone", f"--nproc_per_node={N_GPUS}", "-m", module, "--config", str(config_path)]
     proc = subprocess.Popen(cmd, env=env)
     last_commit = time.time()
     while proc.poll() is None:
@@ -166,13 +190,42 @@ def core(run: str, max_per_task: int = -1, step: int = -1) -> dict:
     return json.loads(out.read_text())
 
 
+@app.function(image=gpu_image, gpu=GPU, volumes={VOL: volume}, timeout=2 * 60 * 60, retries=0)
+def chatcore(run: str, max_problems: int = -1) -> dict:
+    """ChatCORE on a run's latest checkpoint, on 8 GPUs; writes chatcore_step_NNNNNN.json.
+
+    HumanEval runs code the model wrote (track3/execution.py); a Modal container is a
+    throwaway machine, which is where that belongs.
+    """
+    ckpts = Path(RUNS) / run / "checkpoints"
+    name = (ckpts / "LATEST").read_text().strip()
+    out = Path(RUNS) / run / f"chatcore_{name}.json"
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
+    cmd = [sys.executable, "-m", "torch.distributed.run", "--standalone", f"--nproc_per_node={N_GPUS}",
+           "-m", "track3.chat_eval", "--checkpoint", str(ckpts / name), "--tokenizer", TOKENIZER, "--data", CHAT_DATA,
+           "--max-problems", str(max_problems), "--attention-backend", "fa3", "--out", str(out)]
+    subprocess.run(cmd, env=env, check=True)
+    volume.commit()
+    return json.loads(out.read_text())
+
+
+@app.function(image=gpu_image, cpu=4.0, memory=32768, volumes={VOL: volume}, timeout=60 * 60)
+def export(run: str) -> dict:
+    """The run's latest checkpoint in float16 for a T4, at /vol/exports/<run> (track3/export.py)."""
+    from track3.export import export as do_export
+
+    out = do_export(Path(RUNS) / run / "checkpoints", TOKENIZER, Path(EXPORTS) / run)
+    volume.commit()
+    return json.loads((out / "export.json").read_text())
+
+
 @app.function(image=cpu_image, timeout=CALL_TIMEOUT)
-def driver(configs: list[dict]) -> list[dict]:
+def driver(configs: list[dict], module: str = "track3.trainer") -> list[dict]:
     """Runs a preset's calls one after another, in the cloud, so --detach can close your terminal."""
     results = []
     for i, cfg in enumerate(configs, 1):
         print(f"call {i} of {len(configs)}: run {cfg['run']}, max_steps {cfg['max_steps']}", flush=True)
-        summary = train.remote(cfg)
+        summary = train.remote(cfg, module)
         print(json.dumps(summary, indent=2), flush=True)
         results.append(summary)
         if summary.get("stop_reason") not in ("done", "max_steps"):
@@ -192,7 +245,7 @@ def status(run: str, last: int = 5) -> dict:
     summary = json.loads((out / "summary.json").read_text()) if (out / "summary.json").exists() else None
     return {"run": run, "checkpoints": checkpoints, "summary": summary,
             "last_steps": [r for r in records if "loss" in r][-last:],
-            "validation": [r for r in records if "val_bpb" in r][-last:]}
+            "validation": [r for r in records if any(k.startswith("val_") or k in ("core", "chatcore") for k in r)][-last:]}
 
 
 @app.local_entrypoint()
@@ -210,14 +263,21 @@ def main(preset: str = "smoke", run: str = "", action: str = "train", overrides:
         res = core.remote(run or PRESETS[preset]["run"], max_per_task, step)
         print(json.dumps({k: res[k] for k in ("checkpoint", "step", "core", "max_per_task")}, indent=2))
         return
+    if action == "chatcore":
+        res = chatcore.remote(run or PRESETS[preset]["run"], max_per_task)
+        print(json.dumps({k: res.get(k) for k in ("checkpoint", "step", "chatcore", "chatcore_cat", "results")}, indent=2))
+        return
+    if action == "export":
+        print(json.dumps(export.remote(run or PRESETS[preset]["run"]), indent=2))
+        return
     if action != "train":
-        raise ValueError("--action is train, stop, status or core")
+        raise ValueError("--action is train, stop, status, core, chatcore or export")
     configs = build_configs(preset, run, json.loads(overrides) if overrides else None, max_usd)
-    first = configs[0]
-    print(f"{preset}: run {first['run']}, depth {first['depth']}, {len(configs)} call(s), "
-          f"cap USD {first['time_limit_minutes'] / 0.9 / 60 * USD_PER_HOUR:.0f} per call "
+    first, module = configs[0], PRESETS[preset].get("module", "track3.trainer")
+    usd = max_usd if max_usd > 0 else PRESETS[preset]["max_usd"]
+    print(f"{preset} ({module}): run {first['run']}, {len(configs)} call(s), cap USD {usd:.0f} per call "
           f"({first['time_limit_minutes']:.0f} min of training)")
-    for summary in driver.remote(configs):
-        print(json.dumps({k: summary.get(k) for k in ("run", "step", "finished", "stop_reason", "val_bpb",
-                                                      "core", "median_step_seconds", "peak_memory_gb",
-                                                      "wall_seconds_this_call")}, indent=2))
+    for summary in driver.remote(configs, module):
+        print(json.dumps({k: summary.get(k) for k in ("run", "step", "finished", "stop_reason", "val_bpb", "val_loss",
+                                                      "val_accuracy", "core", "chatcore", "median_step_seconds",
+                                                      "peak_memory_gb", "wall_seconds_this_call")}, indent=2))

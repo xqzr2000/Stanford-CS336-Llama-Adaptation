@@ -1,5 +1,5 @@
 {
-  "note": "Each chat dataset split the SFT mix and ChatCORE read: Hugging Face's parquet export, pinned to a revision of the refs/convert/parquet branch, with each file's size and SHA-256 (from the Hub's LFS record, checked on download). Recorded December 19, 2026. These are the files nanochat's load_hub_dataset fetches from api/datasets/<repo>/parquet/<subset>/<split>.",
+  "note": "Each chat dataset split that SFT, DPO and ChatCORE read: Hugging Face's parquet export, pinned to a revision of the refs/convert/parquet branch, with each file's size and SHA-256 (from the Hub's LFS record, checked on download). Recorded December 19, 2026. These are the files nanochat's load_hub_dataset fetches from api/datasets/<repo>/parquet/<subset>/<split>.",
   "splits": {
     "HuggingFaceTB/smol-smoltalk|default|train": {
       "parquet_revision": "b2681b659bcbe375f3735247b4a62b7d0832d177",
@@ -121,6 +121,30 @@
           "path": "openai_humaneval/test/0000.parquet",
           "bytes": 83920,
           "sha256": "2f2871a15fbc95b6c683043359f4ed8e144c5a1c4f24f25f66bc51f598dfcfb6"
+        }
+      ]
+    },
+    "HuggingFaceH4/ultrafeedback_binarized|default|train_prefs": {
+      "parquet_revision": "6e7c6f9cac424a07d1dcafdb7025a37adef43ba0",
+      "source_revision": "3949bf5f8c17c394422ccfab0c31ea9c20bdeb85",
+      "license": "mit",
+      "files": [
+        {
+          "path": "default/train_prefs/0000.parquet",
+          "bytes": 225891836,
+          "sha256": "0f951ca4502001d31f3e4c70716ae51d20e4ce4f847d12b6a6695a40d4d353a8"
+        }
+      ]
+    },
+    "HuggingFaceH4/ultrafeedback_binarized|default|test_prefs": {
+      "parquet_revision": "6e7c6f9cac424a07d1dcafdb7025a37adef43ba0",
+      "source_revision": "3949bf5f8c17c394422ccfab0c31ea9c20bdeb85",
+      "license": "mit",
+      "files": [
+        {
+          "path": "default/test_prefs/0000.parquet",
+          "bytes": 7291160,
+          "sha256": "e9dab2789f419d4204d73ec2c860af6d88d466b906e0109e69b96075467eb389"
         }
       ]
     }

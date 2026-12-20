@@ -515,6 +515,42 @@ Notebook section 5, run locally on the CPU (depth 4, real ClimbMix tokens, 20 st
 
 **Next.** Part 6b: the SFT trainer, DPO, the FP16 export, and the Modal presets for Phase 6.
 
+## December 19, 2026 · Phase 2, part 6b: SFT, DPO, the export, and Phase 2 complete
+
+**Part 6a on Colab (T4, commit `9f2f9a6`).** All 42 code cells ran; sections 1–6 repeated earlier numbers (section 5 ended at 1.9975 bits per byte, against 1.9972, with GPU rounding from step 11 as before). The KV cache gave the same tokens, at 1.2 s against 1.2 s (see part 6a's entry).
+
+**Goal.** The last of the code before any GPU run: SFT ([`track3/sft.py`](../track3/sft.py), nanochat's `chat_sft.py` ported), DPO ([`track3/dpo.py`](../track3/dpo.py), ours), the float16 export ([`track3/export.py`](../track3/export.py)), a chat helper ([`track3/chat.py`](../track3/chat.py)), and Phase 6's presets (`sft-d12`, `sft`, `dpo`, `--action chatcore`, `--action export`).
+
+**Decisions.**
+
+- *SFT is nanochat's,* down to the loader (a test compares it with a transcription of nanochat's), the schedule (flat, then linear to 0 over the second half), the warm-started optimizer (momentum kept, learning rates reset to 0.8× the base run's) and one pass over the mix.
+- *DPO data: UltraFeedback binarized* (MIT, the set Zephyr used), ties dropped, conversations over 1,024 tokens skipped rather than cut. β = 0.1; the learning rate is 2% of SFT's on the node, a starting point to check: nanochat has no DPO to copy.
+- *A batch with no assistant token* (possible when a long user turn fills a row) gave a NaN loss, which stopped a tiny run. The loss is now written as the sum over assistant tokens divided by their count, which is nanochat's mean whenever there is at least one, and 0 otherwise.
+- *Conversations are cut to the row length* when rendered, as nanochat's are (2,048 tokens for 2,048-token rows); without that, a conversation longer than a row could never be placed, and the tiny runs filled whole batches with padding.
+- *Each split is read once per process,* shared by the tasks that use it: SmolTalk's training split takes 1.8 GB in memory, and the mix uses MMLU's and GSM8K's several times. Loading them separately ran out of memory in a 7 GB sandbox.
+
+**Observed (CPU).**
+
+| Check | Result |
+| --- | --- |
+| SFT loader against nanochat's, transcribed | Identical rows and targets, 1 process and rank 1 of 2 |
+| SFT rows | Whole conversations only; targets only on the assistant's tokens |
+| SFT stopped at step 5 and resumed | Identical losses to an unstopped run |
+| SFT warm start | The base run's momentum loaded; learning rates 0.8× the fresh ones |
+| DPO loss | Matches the formula; log 2 when the policy is the reference; a few steps raise the margin |
+| DPO's log-probabilities | Sum exactly over the answer's tokens |
+| SFT then DPO, 2 processes | Both finish |
+| Export | float16, logits within 0.05 of float32, a damaged file refused |
+| Notebook 7.6–7.8 on the CPU | SFT 30 steps (validation 2.11 bits per byte, ChatCORE 0.016 on a subset, at chance); DPO from log 2; export and a two-turn chat |
+
+**What we learned.** Most of what can go wrong in fine-tuning shows up only at small scale or at the edges: a row with no trainable token, a conversation longer than a row, a dataset read five times. A tiny run on real data found all three before any GPU was rented.
+
+**On Codespaces and Colab (December 20).** Codespaces: 141 passed, 8 skipped. Colab T4 (commit `b8332d4`): all 46 code cells ran. SFT of section 5's model, 300 steps: validation 2.038 → 1.755 → 1.565 bits per byte, and its chat replies took the shape of SmolTalk's ("I'm glad to help…") while saying nothing; ChatCORE −0.045 on the subset, at chance. DPO, 512 pairs with `lr_frac` 0.1: validation loss rose from 0.693 to 0.72–0.78, "chosen preferred" 48–55%. The model fitted the pairs it saw, nothing that carried over. The notebook now uses the node's 0.02, and the Phase 6 check stands: keep DPO only if its validation loss ends below log 2.
+
+**What we learned, again.** A loss that starts exactly where theory says (log 2) shows the code is right; it says nothing about whether the method helps. Those are two separate checks, and the second can only be judged on held-out data.
+
+**Next.** Phase 2 is complete. Then Phase 3, the pilot: the first paid GPU run, following the Runbook.
+
 ## Entry template
 
 Append a dated entry above this template.

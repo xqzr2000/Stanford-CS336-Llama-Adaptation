@@ -30,5 +30,9 @@ Phase 2 (training) modules:
     engine        generation with a KV cache, several samples, and the calculator
     execution     running model-written code for HumanEval (nanochat's guarded subprocess)
     chat_eval     ChatCORE, as nanochat computes it
+    sft           supervised fine-tuning on nanochat's conversation mix
+    dpo           direct preference optimisation on UltraFeedback pairs
+    export        float16 weights, config, tokenizer and model card for a T4
+    chat          a conversation, turn by turn, through the engine
     modal_train   Phases 3-5 on Modal: one 8xH100 node per call, one preset per phase
 """

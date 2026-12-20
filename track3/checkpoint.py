@@ -116,3 +116,24 @@ def load_model(path: str | os.PathLike, device="cpu", attention_backend: str = "
     model = build_model(GPTConfig(**meta["config"]), device=device, seed=None, attention_backend=attention_backend)
     model.load_state_dict(torch.load(path / "model.pt", map_location=device, weights_only=True))
     return model, meta
+
+
+def load_weights(path: str | os.PathLike, model) -> dict:
+    """The weights alone into an existing model (any number of processes). Returns meta."""
+    path = Path(path)
+    meta = read_json(path / "meta.json")
+    if meta["config"] != model.config.to_dict():
+        raise ValueError("checkpoint's model config differs from the model's")
+    model.load_state_dict(torch.load(path / "model.pt", map_location=next(model.parameters()).device, weights_only=True))
+    return meta
+
+
+def resolve(path: str | os.PathLike) -> Path:
+    """A step_* directory as is; a run's checkpoints/ directory as its latest checkpoint."""
+    path = Path(path)
+    if (path / "meta.json").exists():
+        return path
+    found = latest(path)
+    if found is None:
+        raise FileNotFoundError(f"no checkpoint in {path}")
+    return found

@@ -24,6 +24,11 @@ HUMANEVAL = [{"task_id": "HumanEval/0", "prompt": "def add(a, b):\n    \"\"\"Add
               "canonical_solution": "    return a + b\n", "entry_point": "add",
               "test": "def check(candidate):\n    assert candidate(2, 3) == 5\n"}]
 
+PREFS = [{"prompt": f"Say something kind {i}", "prompt_id": str(i),
+           "chosen": [{"role": "user", "content": f"Say something kind {i}"}, {"role": "assistant", "content": "You did well today."}],
+           "rejected": [{"role": "user", "content": f"Say something kind {i}"}, {"role": "assistant", "content": "No."}],
+           "messages": [], "score_chosen": 8.0, "score_rejected": 8.0 if i % 5 == 4 else 2.0} for i in range(20)]
+
 SPLITS = {
     "HuggingFaceTB/smol-smoltalk|default|train": SMOLTALK,
     "HuggingFaceTB/smol-smoltalk|default|test": SMOLTALK[:3],
@@ -34,6 +39,8 @@ SPLITS = {
     "allenai/ai2_arc|ARC-Easy|test": ARC,
     "allenai/ai2_arc|ARC-Challenge|test": ARC,
     "openai/openai_humaneval|openai_humaneval|test": HUMANEVAL,
+    "HuggingFaceH4/ultrafeedback_binarized|default|train_prefs": PREFS,
+    "HuggingFaceH4/ultrafeedback_binarized|default|test_prefs": PREFS[:10],
 }
 
 

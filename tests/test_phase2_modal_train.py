@@ -71,3 +71,28 @@ def test_driver_is_not_preemptible():
     src = (ROOT / "track3" / "modal_train.py").read_text()
     head = src[:src.index("def driver(")].rsplit("@app.function(", 1)[1]
     assert "nonpreemptible=True" in head
+
+
+def test_launches_do_not_wait_on_remote():
+    # December 20: the launcher waited on the driver with .remote(); stopping the Codespace cancelled
+    # that call, and with it the full run at step 342, despite --detach. A spawned call doesn't
+    # depend on the terminal (Modal's long-training example does the same).
+    src = (ROOT / "track3" / "modal_train.py").read_text()
+    main = src[src.index("def main("):]
+    assert "driver.spawn(" in main and "driver.remote(" not in main
+    assert "detach_test.spawn(" in main
+    data = (ROOT / "track3" / "modal_data.py").read_text()
+    assert "pipeline.spawn(" in data and "pipeline.remote(" not in data
+
+
+def test_full_run_checkpoints_often():
+    # An interruption loses at most the steps since the last checkpoint: 15 minutes is about USD 10.
+    (c,) = modal_train.build_configs("full")
+    assert c["checkpoint_minutes"] <= 15
+
+
+def test_latest_reads_the_checkpoint_pointer(tmp_path):
+    assert modal_train._latest(tmp_path) == ""
+    (tmp_path / "checkpoints").mkdir()
+    (tmp_path / "checkpoints" / "LATEST").write_text("step_000250\n")
+    assert modal_train._latest(tmp_path) == "step_000250"

@@ -93,3 +93,14 @@ The full-run estimate becomes USD 85–170 (2.2–4.4 h on ClimbMix). The data (
 
 **Measurements.** 220 training files, 11,851,623,260 tokens (23.70 GB); 20.3 GB of raw shards on the Volume. The billed cost of these three runs is to be read from the usage page; the estimate was under USD 0.30.
 
+## December 20, 2026 · Full run cancelled at step 342
+
+**Workload.** Phase 5, `--preset full`, run `full-d24`, app `ap-2nTYV9kyBYVkvAkCiu7sSD`, 8×H100, cap USD 150 per call; about 141 minutes of training planned.
+
+**Timeline.** Launched with `--detach` from Codespaces shortly after midnight (Vancouver time). Step lines matched the pilot, so the Codespace was stopped. At 08:29:58 UTC the log shows `Received a cancellation signal while processing input … Successfully canceled input`; training went on for about 73 seconds, to step 342, and the container was then killed. No traceback. Only `step_000000` was on the Volume: the first 30-minute checkpoint never came.
+
+**Measurements.** About 818,000 tok/s, 49.4% MFU, 54.1 GB per GPU, loss 3.07 at step 342, validation 0.979 bits per byte at step 250. The steps cost about USD 7.60 by the log's count, plus start-up and compile; the bill is to be read from the usage page.
+
+**Issue and recovery.** The launcher's local entrypoint waited on the driver with `.remote()`. `--detach` keeps the app alive when the terminal goes away, but the call the terminal was waiting on was cancelled, and the driver's training call with it. Fix: the launchers start the driver (and the Phase 1 pipeline) with `spawn` and print its call ID, as Modal's long-training example does; the full run checkpoints every 15 minutes instead of 30; the training function commits the Volume as soon as a new checkpoint is complete; and `--action detach-test` checks the whole thing on a CPU for a few cents.
+
+**Decision.** Run the detach test, stopping the Codespace, before relaunching. The relaunch uses the same command and run name: it resumes from `step_000000`, a fresh start, and drops the logged steps 1–342.

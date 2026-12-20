@@ -52,7 +52,10 @@ def setup(device: str = "auto") -> DistInfo:
         if use_cuda:
             torch.cuda.set_device(local_rank)
         if not dist.is_initialized():
-            dist.init_process_group("nccl" if use_cuda else "gloo")
+            if use_cuda:  # binding the device up front avoids NCCL's "device unknown" warning and its hang risk
+                dist.init_process_group("nccl", device_id=torch.device("cuda", local_rank))
+            else:
+                dist.init_process_group("gloo")
         dev = torch.device("cuda", local_rank) if use_cuda else torch.device("cpu")
         return DistInfo(rank, local_rank, world, dev)
     return DistInfo(0, 0, 1, torch.device("cuda") if use_cuda else torch.device("cpu"))

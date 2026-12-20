@@ -612,7 +612,9 @@ Notebook section 5, run locally on the CPU (depth 4, real ClimbMix tokens, 20 st
 
 **What we learned.** A preference score and a task score measure different things: DPO did exactly what its loss asked (prefer UltraFeedback's chosen answers on unseen pairs) and still made the model slightly worse at the tasks ChatCORE measures. Post-training is a choice of what to optimise, and the evaluation decides which model to keep. Also: a cost cap has to include the fixed costs of each call (here about 6 minutes of compiling), not just the steps.
 
-**Next.** Record the billed cost of Phase 6 from Modal's usage page; delete the old smoke, pilot and rehearsal runs from the Volume; then SmolOCR.
+**Cost.** Phase 6 billed USD 29.46 (estimate at the planning rate: about USD 32). All of Track 3 on Modal in December: **USD 156.10**, USD 126.10 after Modal's USD 30 credit, against the USD 300 limit.
+
+**Next.** The old smoke, pilot and rehearsal runs were deleted from the Volume the same day, keeping `full-d24`, `sft-d24`, `dpo-d24` and the exports. Then SmolOCR.
 
 ## Entry template
 

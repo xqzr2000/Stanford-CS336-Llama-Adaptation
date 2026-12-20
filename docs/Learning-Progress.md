@@ -545,7 +545,11 @@ Notebook section 5, run locally on the CPU (depth 4, real ClimbMix tokens, 20 st
 
 **What we learned.** Most of what can go wrong in fine-tuning shows up only at small scale or at the edges: a row with no trainable token, a conversation longer than a row, a dataset read five times. A tiny run on real data found all three before any GPU was rented.
 
-**Next.** Phase 2 is complete once this part is tested on Codespaces and Colab. Then Phase 3, the pilot: the first paid GPU run, following the Runbook.
+**On Codespaces and Colab (December 20).** Codespaces: 141 passed, 8 skipped. Colab T4 (commit `b8332d4`): all 46 code cells ran. SFT of section 5's model, 300 steps: validation 2.038 → 1.755 → 1.565 bits per byte, and its chat replies took the shape of SmolTalk's ("I'm glad to help…") while saying nothing; ChatCORE −0.045 on the subset, at chance. DPO, 512 pairs with `lr_frac` 0.1: validation loss rose from 0.693 to 0.72–0.78, "chosen preferred" 48–55%. The model fitted the pairs it saw, nothing that carried over. The notebook now uses the node's 0.02, and the Phase 6 check stands: keep DPO only if its validation loss ends below log 2.
+
+**What we learned, again.** A loss that starts exactly where theory says (log 2) shows the code is right; it says nothing about whether the method helps. Those are two separate checks, and the second can only be judged on held-out data.
+
+**Next.** Phase 2 is complete. Then Phase 3, the pilot: the first paid GPU run, following the Runbook.
 
 ## Entry template
 

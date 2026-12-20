@@ -208,8 +208,8 @@ def test_same_outputs_as_nanochat():
         assert torch.equal(ref(idx), ours(idx))
 
 
-def test_fa3_is_loaded_pinned_and_trusted_by_name_only(monkeypatch):
-    """The kernel hub's trust check (kernels >= 0.19) must be passed for this one repository only."""
+def test_fa3_is_loaded_at_the_pinned_revision(monkeypatch):
+    """FA3 comes from nanochat's kernel repository at a fixed commit, with kernels 0.12.3's call."""
     import sys
     import types
 
@@ -226,4 +226,11 @@ def test_fa3_is_loaded_pinned_and_trusted_by_name_only(monkeypatch):
         assert attention._fa3() == "fa3"
     finally:
         attention._fa3.cache_clear()
-    assert calls == [(attention.FA3_REPO, {"revision": attention.FA3_REVISION, "trust_remote_code": [attention.FA3_REPO]})]
+    assert calls == [(attention.FA3_REPO, {"revision": attention.FA3_REVISION})]
+
+
+def test_modal_image_pins_the_kernels_version_that_loads_fa3():
+    from pathlib import Path
+
+    src = (Path(__file__).parents[1] / "track3" / "modal_train.py").read_text()
+    assert '"kernels==0.12.3"' in src  # newer kernels can't load varunneal/flash-attention-3 (Dec 20 smoke runs)

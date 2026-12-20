@@ -134,7 +134,7 @@ gpu_image = (
     modal.Image.debian_slim(python_version="3.12")
     .uv_pip_install("torch==2.8.0", index_url="https://download.pytorch.org/whl/cu128")
     .uv_pip_install("numpy==2.5.4", "pyarrow==22.0.0", "tokenizers==0.23.3", "pyyaml==6.0.3", "jinja2==3.1.6",
-                    "kernels==0.19.3")
+                    "kernels==0.12.3")  # 0.12.3: loads FA3 from a model repository, as nanochat's kernel is
     .env({"HF_HUB_DISABLE_TELEMETRY": "1", "PYTHONUNBUFFERED": "1"})
     .add_local_python_source("track3")
 )

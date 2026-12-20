@@ -551,13 +551,15 @@ Notebook section 5, run locally on the CPU (depth 4, real ClimbMix tokens, 20 st
 
 **Next.** Phase 2 is complete. Then Phase 3, the pilot: the first paid GPU run, following the Runbook.
 
-## December 20, 2026 · Phase 3, smoke run 1: stopped by the kernel hub's trust check
+## December 20, 2026 · Phase 3, smoke runs 1 and 2: loading FlashAttention-3
 
 **Observed.** App `ap-9owwyE7jOblYmW2bS8EBVT`, commit `369c021`. The image built in about 80 s and 8 × H100 80GB came up; then every process stopped at the FlashAttention-3 check, before the model was built: `kernels` 0.19.3 refuses kernels from publishers the Hugging Face Hub hasn't marked trusted (`varunneal/flash-attention-3`, nanochat's kernel), unless told otherwise. About a minute of GPU time.
 
 **Fix.** Trust exactly that repository, at the pinned commit (`trust_remote_code=[FA3_REPO]`), nothing else; a test checks the call. Also bound each process's GPU when joining the NCCL group, which silences NCCL's "device unknown" warning and the hang it warns about.
 
-**What we learned.** A library's safety default changed under us between nanochat's version and ours; the trainer's check-first design made it a one-minute failure instead of a crash mid-run.
+**Smoke run 2** (`ap-9Skw5JrI9tZVRtzaesCcbE`): past the trust check, `kernels` 0.19.3 then asked the Hub for `api/kernels/varunneal/flash-attention-3/...` and got 401 "Repository Not Found". Since 0.19 it looks kernels up as a new *kernel* repository type; nanochat's FA3 kernel is an ordinary model repository (last changed March 20, 2026). **Fix:** pin `kernels==0.12.3` (released the same day as the kernel's revision, and within nanochat's `>=0.11.7`), which downloads `build/torch28-cxx11-cu128-x86_64-linux` from the model repository; the trust argument, which 0.12.3 doesn't have, is gone again.
+
+**What we learned.** A library's behaviour changed under us twice between nanochat's version and ours; pinning the version that matches the pinned kernel would have avoided both. The trainer's check-first design made each a one-minute failure instead of a crash mid-run.
 
 ## Entry template
 

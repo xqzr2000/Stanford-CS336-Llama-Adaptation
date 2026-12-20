@@ -25,5 +25,10 @@ Phase 2 (training) modules:
     core_bundle   nanochat's CORE tasks: download and check (no PyTorch)
     core_eval     CORE, as nanochat computes it
     trainer       the training loop: logging, evaluation, checkpoints, stops and guards
+    conversation  a chat as tokens, with the mask of what SFT trains on
+    chat_tasks    the chat datasets (SmolTalk, MMLU, GSM8K, ARC, HumanEval), pinned (no PyTorch)
+    engine        generation with a KV cache, several samples, and the calculator
+    execution     running model-written code for HumanEval (nanochat's guarded subprocess)
+    chat_eval     ChatCORE, as nanochat computes it
     modal_train   Phases 3-5 on Modal: one 8xH100 node per call, one preset per phase
 """

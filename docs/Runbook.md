@@ -246,6 +246,13 @@ m run --detach -m track3.modal_train --preset full --max-usd <the pilot's projec
 
 Checkpoints every 30 minutes (one rolling copy, plus the final one), validation every 250 steps, and CORE on every example at the end, as nanochat's leaderboard does it. The stop rule is the cost cap. If the cap stops the run before the schedule ends, the final checkpoint is still scored: `m run -m track3.modal_train --action core --run full-d24`. The target is CORE above 0.256525 (GPT-2 XL); one run, one score ([plan](Plan.md#cost-model)).
 
+## Phase 6 · Chat
+
+Filled in with part 6b (SFT, DPO, export). What exists now:
+
+- **The datasets onto the Volume**, once, on CPUs: `m run -m track3.modal_data --stage chat-data`. About 1.4 GB (nearly all SmolTalk's training split) into `/vol/chat_data`; every file is checked against [`track3/assets/chat_data.json`](../track3/assets/chat_data.json), and the stage fails if any differs.
+- **ChatCORE on any checkpoint**, as a command: `torchrun --standalone --nproc_per_node=8 -m track3.chat_eval --checkpoint DIR --tokenizer DIR --data /vol/chat_data`. HumanEval runs code the model wrote ([`track3/execution.py`](../track3/execution.py) guards against accidents, not hostile code), so run it only in throwaway environments: Modal containers and Colab runtimes.
+
 ## Recover from a failed or interrupted job
 
 | Symptom | What to do |

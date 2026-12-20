@@ -1,0 +1,128 @@
+{
+  "note": "Each chat dataset split the SFT mix and ChatCORE read: Hugging Face's parquet export, pinned to a revision of the refs/convert/parquet branch, with each file's size and SHA-256 (from the Hub's LFS record, checked on download). Recorded December 19, 2026. These are the files nanochat's load_hub_dataset fetches from api/datasets/<repo>/parquet/<subset>/<split>.",
+  "splits": {
+    "HuggingFaceTB/smol-smoltalk|default|train": {
+      "parquet_revision": "b2681b659bcbe375f3735247b4a62b7d0832d177",
+      "source_revision": "f73fe857d519ff6ac5af2ea67c4d3834da7b8bcc",
+      "license": "apache-2.0",
+      "files": [
+        {
+          "path": "default/train/0000.parquet",
+          "bytes": 229710350,
+          "sha256": "498cd4580014f42c40cfde066573564ed28e3e1548a5566715b615f5ea932856"
+        },
+        {
+          "path": "default/train/0001.parquet",
+          "bytes": 230298184,
+          "sha256": "5412c03df579fc7dd7d06c7f5249627d99d0621882fb8f2cd5c13582eb2a80f6"
+        },
+        {
+          "path": "default/train/0002.parquet",
+          "bytes": 230587255,
+          "sha256": "aefcac6571abf275b4e1629baa01f326c0fe279d35cd0349b7439319923815a7"
+        },
+        {
+          "path": "default/train/0003.parquet",
+          "bytes": 231879938,
+          "sha256": "c15edfca888c9924a626dad7b7f4e9f08d8f406f997ac13be46bc9be0a6192db"
+        }
+      ]
+    },
+    "HuggingFaceTB/smol-smoltalk|default|test": {
+      "parquet_revision": "b2681b659bcbe375f3735247b4a62b7d0832d177",
+      "source_revision": "f73fe857d519ff6ac5af2ea67c4d3834da7b8bcc",
+      "license": "apache-2.0",
+      "files": [
+        {
+          "path": "default/test/0000.parquet",
+          "bytes": 48177022,
+          "sha256": "be6773dcce145f3918ff14237b1f765affa427b0b13f6a02d397e665ac908b9a"
+        }
+      ]
+    },
+    "cais/mmlu|all|auxiliary_train": {
+      "parquet_revision": "d183e18c31b6d5563d00fb87257819c64e76b985",
+      "source_revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+      "license": "mit",
+      "files": [
+        {
+          "path": "all/auxiliary_train/0000.parquet",
+          "bytes": 47513731,
+          "sha256": "5126bb35f06c8ab7ac54be3c60ab02cf33adf8b93a79dcfeb071f53cac74efde"
+        }
+      ]
+    },
+    "cais/mmlu|all|test": {
+      "parquet_revision": "d183e18c31b6d5563d00fb87257819c64e76b985",
+      "source_revision": "c30699e8356da336a370243923dbaf21066bb9fe",
+      "license": "mit",
+      "files": [
+        {
+          "path": "all/test/0000.parquet",
+          "bytes": 3504718,
+          "sha256": "74a41822ce7d3def56e1682f958469c04642a5336a5ce912fa375fdb90fb25d7"
+        }
+      ]
+    },
+    "openai/gsm8k|main|train": {
+      "parquet_revision": "a05f38c23a0e9ab0b71de8a2b4947e20f74f68f7",
+      "source_revision": "740312add88f781978c0658806c59bc2815b9866",
+      "license": "mit",
+      "files": [
+        {
+          "path": "main/train/0000.parquet",
+          "bytes": 2306545,
+          "sha256": "ea82612ea9582142387730c793eb67d3b12849002bc0b7fa6f8efafa7351419d"
+        }
+      ]
+    },
+    "openai/gsm8k|main|test": {
+      "parquet_revision": "a05f38c23a0e9ab0b71de8a2b4947e20f74f68f7",
+      "source_revision": "740312add88f781978c0658806c59bc2815b9866",
+      "license": "mit",
+      "files": [
+        {
+          "path": "main/test/0000.parquet",
+          "bytes": 419088,
+          "sha256": "ee7b8da9e381df27b9e3f7758a159ab2bdaa4dbaa910546cbbc47e0cb44e4f59"
+        }
+      ]
+    },
+    "allenai/ai2_arc|ARC-Easy|test": {
+      "parquet_revision": "5a61ed188b8810abf32686fa83eb93787cbc5f25",
+      "source_revision": "210d026faf9955653af8916fad021475a3f00453",
+      "license": "cc-by-sa-4.0",
+      "files": [
+        {
+          "path": "ARC-Easy/test/0000.parquet",
+          "bytes": 346257,
+          "sha256": "4160597d618ae851c7eb04e281574f3f654776216ac6b6641588d64527b47177"
+        }
+      ]
+    },
+    "allenai/ai2_arc|ARC-Challenge|test": {
+      "parquet_revision": "5a61ed188b8810abf32686fa83eb93787cbc5f25",
+      "source_revision": "210d026faf9955653af8916fad021475a3f00453",
+      "license": "cc-by-sa-4.0",
+      "files": [
+        {
+          "path": "ARC-Challenge/test/0000.parquet",
+          "bytes": 203808,
+          "sha256": "62f03257e737aed263f55c6abf87c7bb0028a44a6bdd2a26eb1279eb42c1d1e9"
+        }
+      ]
+    },
+    "openai/openai_humaneval|openai_humaneval|test": {
+      "parquet_revision": "c4dedfa884e8add4c679789be33fe7147d318ca2",
+      "source_revision": "7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544",
+      "license": "mit",
+      "files": [
+        {
+          "path": "openai_humaneval/test/0000.parquet",
+          "bytes": 83920,
+          "sha256": "2f2871a15fbc95b6c683043359f4ed8e144c5a1c4f24f25f66bc51f598dfcfb6"
+        }
+      ]
+    }
+  }
+}

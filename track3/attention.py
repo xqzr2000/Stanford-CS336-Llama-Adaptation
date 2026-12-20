@@ -53,7 +53,7 @@ def _sdpa(q, k, v, window):
     return y.transpose(1, 2)
 
 
-# The kernel nanochat loads, pinned to the revision current on December 19, 2026.
+# The kernel nanochat loads, pinned to the revision current on December 19, 2026 (last changed March 20, 2026).
 # It has a build for our PyTorch 2.8 with CUDA 12.8 (build/torch28-cxx11-cu128-x86_64-linux).
 FA3_REPO = "varunneal/flash-attention-3"
 FA3_REVISION = "de87b9b5af06dd9984df595bef90b2eba44b181a"
@@ -66,9 +66,10 @@ def _fa3():
         raise RuntimeError("the fa3 backend needs a Hopper GPU (H100 or H200); use backend='sdpa'")
     from kernels import get_kernel  # installed in the Modal GPU image only
 
-    # kernels >= 0.19 refuses kernels from publishers the Hub hasn't marked trusted unless told
-    # otherwise; trust exactly this repository, at the pinned commit, and nothing else.
-    return get_kernel(FA3_REPO, revision=FA3_REVISION, trust_remote_code=[FA3_REPO]).flash_attn_interface
+    # With the kernels version the Modal image pins (0.12.3, of the same date as this revision; see
+    # track3/modal_train.py). Newer kernels look for a new "kernel" repository type on the Hub,
+    # which this repository isn't, and add a publisher-trust check it fails.
+    return get_kernel(FA3_REPO, revision=FA3_REVISION).flash_attn_interface
 
 
 def check_backends(device="cuda", dtype=torch.bfloat16, T: int = 1024, windows=(1024, 255, 64), seed: int = 0) -> dict:

@@ -12,11 +12,13 @@ communication itself, so it can shard its state, ZeRO-2 style (track3/optim.py):
 Each returns a ``Pending`` handle, so the optimizer can start several operations
 and wait for them later while it computes.
 
-**A trap, found while testing.** On the CPU backend (gloo, PyTorch 2.8),
-``reduce_scatter_tensor`` with ``ReduceOp.AVG`` silently returns the *sum*, not
-the average. nanochat only runs on GPUs (NCCL), where AVG works. So these helpers
-ask for a sum and divide by the number of processes themselves, on every backend
-except NCCL; ``tests/test_phase2_distributed.py`` checks it.
+**A trap, found while testing.** On the CPU backend (gloo) in PyTorch 2.8, the
+version uv.lock pins, ``reduce_scatter_tensor`` with ``ReduceOp.AVG`` silently
+returns the *sum*, not the average. (Colab's PyTorch, on December 19, 2026,
+averaged correctly, so it depends on the version.) nanochat only runs on GPUs
+(NCCL), where AVG works. So these helpers ask for a sum and divide by the number
+of processes themselves, on every backend except NCCL, which is right on every
+version; ``tests/test_phase2_distributed.py`` checks it.
 
 Processes are started with ``torchrun``, which sets RANK, LOCAL_RANK and WORLD_SIZE.
 """

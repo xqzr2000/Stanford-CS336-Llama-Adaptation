@@ -18,7 +18,6 @@ Two backends compute the same thing:
 
 from __future__ import annotations
 
-import functools
 
 import torch
 import torch.nn.functional as F
@@ -59,8 +58,28 @@ FA3_REPO = "varunneal/flash-attention-3"
 FA3_REVISION = "de87b9b5af06dd9984df595bef90b2eba44b181a"
 
 
-@functools.cache
+_FA3 = None  # the loaded interface; set once, outside any compiled code (load_fa3)
+
+
+def load_fa3():
+    """Load FlashAttention-3 now, eagerly. ``build_model`` calls this for the fa3 backend.
+
+    It must happen before ``torch.compile`` traces the model: otherwise the compiler traces
+    into the kernel hub's download code, which it can't (the third smoke run, December 20).
+    Like nanochat, which loads its kernel when its module is imported.
+    """
+    global _FA3
+    if _FA3 is None:
+        _FA3 = _fetch_fa3()
+    return _FA3
+
+
 def _fa3():
+    """The loaded interface; inside compiled code this is a plain global read."""
+    return _FA3 if _FA3 is not None else load_fa3()
+
+
+def _fetch_fa3():
     """FlashAttention-3's interface, from the kernel nanochat uses on Hopper GPUs."""
     if not torch.cuda.is_available() or torch.cuda.get_device_capability()[0] != 9:
         raise RuntimeError("the fa3 backend needs a Hopper GPU (H100 or H200); use backend='sdpa'")

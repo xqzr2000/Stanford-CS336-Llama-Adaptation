@@ -404,6 +404,10 @@ def rotary_tables(seq_len: int, head_dim: int, base: float = ROPE_BASE, device=N
 
 def build_model(config: GPTConfig, device="cpu", seed: int | None = 0, attention_backend: str = "sdpa") -> GPT:
     """Create the parameters on the meta device, allocate them on ``device``, then initialise."""
+    if attention_backend == "fa3":
+        from track3.attention import load_fa3
+
+        load_fa3()  # before any torch.compile traces the model (track3/attention.py, load_fa3)
     with torch.device("meta"):
         model = GPT(config, attention_backend)
     model.to_empty(device=device)

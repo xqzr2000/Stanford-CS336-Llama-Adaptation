@@ -4,7 +4,7 @@
 
 How to run Track 3 (the GPT-2 XL-class model on Modal) safely, phase by phase. The [plan](Plan.md) says what each phase does and what it may cost. This page says how to run it without surprises.
 
-The training code doesn't exist yet. Each phase's pull request adds its exact commands, expected output and pass/fail numbers to the matching section below. Until then, this page holds the checks that apply to every paid run. A troubleshooting guide, with the place in the code for each fix, arrives with the trainer's pull request.
+Each phase's pull request adds its exact commands, expected output and pass/fail numbers to the matching section below. Phase 1's section is complete, and so is the pilot's (Phase 3); the rehearsal's and the full run's are filled in as their parts of the code arrive. Each section ends with what to do when a check fails, and where in the code the fix goes.
 
 ## Before every paid run
 
@@ -128,18 +128,109 @@ Result: **11,851,623,260 training tokens** in 220 files (23.70 GB), 18,613,248 d
 - In the [learning log](Learning-Progress.md): the token totals, bytes per token, and the tokenizer's SHA-256.
 - Copy the small files into the repository, so readers can check the data without Modal: `tokenizer.json`, `tokenizer_meta.json`, `training.json` and `manifest.json` (about 3 MB together).
 
-## Phase 3 · Pilot
+## Phases 3–5 · Training on the node
 
-To be filled in with the trainer PR. What to record:
+All three GPU phases use one launcher, [`track3/modal_train.py`](../track3/modal_train.py), with a preset per phase. It starts one function call on 8 H100s (pinned with `H100!`, so Modal doesn't swap in H200s and change the measurements), which runs [`track3/trainer.py`](../track3/trainer.py) with `torchrun`, 8 processes. Each run lives in `/vol/runs/<run>` on the `cs336-track3` Volume: `checkpoints/`, `metrics.jsonl` (one line per step, plus validation and events), `summary.json`, and `launch.json`, the exact settings it ran with.
 
-- Image build time, time waiting for GPUs, start-up time and time to the first step, each separately.
-- Tokens/s and MFU once steady, peak GPU memory per device, and the time to save a checkpoint.
-- A stop and resume across two function calls, with the step and loss on both sides.
-- The billed cost of the pilot, from Modal's usage page.
+**Starting a run whose directory has a checkpoint resumes it.** After any stop, failure or cap, the same command carries on from the last checkpoint.
 
-## Phase 5 · Full run
+```bash
+m() { uv run --locked modal "$@"; }
+m run --detach -m track3.modal_train --preset smoke                 # starts it; note the app ID
+m app logs ap-APP_ID                                                # follow it
+m run -m track3.modal_train --action status --run smoke-d12         # last steps, validation, checkpoints, summary
+m run -m track3.modal_train --action stop --run smoke-d12           # stop cleanly: checkpoint, validation, exit
+m volume get cs336-track3 runs/smoke-d12/metrics.jsonl metrics.jsonl  # the whole log, for plotting
+```
 
-To be filled in after the pilot: launch command, checkpoint interval, the cost-based stop rule, and the milestone checkpoints to keep.
+`--action stop` asks the run to stop through a small Modal Dict (`cs336-track3-control`); the function checks it every 20 seconds and the trainer before every step, so it stops within about half a minute, after saving. Prefer it to `m app stop`, which kills the run without a checkpoint (it still resumes from the last periodic one).
+
+| Preset | Run name | What | Cap per call (USD) |
+| --- | --- | --- | ---: |
+| `smoke` | `smoke-d12` | Depth 12: 300 of its 1,995 steps | 8 |
+| `pilot` | `pilot-d24` | Depth 24: two calls, stopping at step 100 and resuming to 200 | 10 each |
+| `rehearsal` | `rehearsal-d12-gate-off` | Depth 12, the whole schedule (1.05B tokens) | 17 |
+| `full` | `full-d24` | Depth 24, the whole schedule (6,612 steps, 6.93B tokens) | 170 |
+
+Options: `--run NAME` (another directory), `--max-usd N` (another cap), `--overrides '{"key": value}'` (any [`TrainConfig`](../track3/config.py) field, such as `{"device_batch_size": 8}`). The launcher checks the settings on your machine before anything is billed.
+
+**What the cap means.** It is converted into a time limit for one call, 90% of `cap ÷ USD 38 × 60` minutes, counted from when training code starts. At the limit, the trainer saves, evaluates and exits. Container start-up and image pulls come before that clock, so the bill can run a little over; the 10% margin is for that, the final checkpoint and evaluation. **The cap is per call:** a resumed run gets a fresh one. The workspace spending limit is the hard stop.
+
+**Costs in the log.** Each step line shows `~USD`, the cost of the training steps so far at USD 38 an hour. It leaves out start-up, compiling, checkpoints and evaluation; the bill is in Modal's *Usage* page.
+
+### Phase 3 · Pilot
+
+#### Before you launch
+
+1. The checks in [Before every paid run](#before-every-paid-run). Set the workspace spending limit to this month's spend so far + USD 30 (Phase 3's cap).
+2. The CPU tests pass on the commit you launch: `uv run --locked --extra cpu pytest -q` (0 failed).
+3. The Volume holds Phase 1's data: `m volume ls cs336-track3 climbmix/tokens | grep -c '\.bin'` prints 221 (220 training files and the validation file), the same listing includes `manifest.json`, and `m volume ls cs336-track3 climbmix/tokenizer` shows `tokenizer.json` and `tokenizer_meta.json`.
+
+#### 3a. Smoke run (depth 12, 300 steps, about 10 minutes, at most USD 8)
+
+```bash
+m run --detach -m track3.modal_train --preset smoke
+```
+
+What you should see in the log, in order: the image build (first time only, a few minutes, not on the GPUs); `nvidia-smi` listing 8 × `NVIDIA H100 80GB HBM3`; `FlashAttention-3 against PyTorch attention, largest difference by window: {...}`; the model line (`depth 12: 286M parameters`, `1995 steps of 524,288 tokens`, `8 processes x 1 passes x 32 x 2048`); a slow step 0 (compiling, a minute or two); then steady steps.
+
+#### 3b. Pilot (depth 24, 200 steps over two calls, at most USD 20)
+
+```bash
+m run --detach -m track3.modal_train --preset pilot
+```
+
+The first call trains steps 0–99 and stops with `max_steps`; the second starts in a new container, resumes from `step_000100` and trains to 200. Both summaries are printed at the end, and `--action status --run pilot-d24` shows them any time.
+
+#### Pass or fail
+
+| Check | Pass | Where to look |
+| --- | --- | --- |
+| FlashAttention-3 agrees with PyTorch's attention | Largest difference below 0.05 for every window (the trainer refuses to start otherwise) | The log's first lines |
+| It learns | Smoke: loss falls from about 10.4 to below 6 by step 300. Pilot: below 7 by step 200 | `metrics.jsonl`, or the log |
+| No spikes, no stalls | 0 rollbacks; no `STALL`, no `SPIKE GUARD` lines | Log, `summary.json` |
+| No recompiles | After the first 20 steps, no step marked `SLOW STEP` except right after an evaluation or checkpoint | Log (`slow_step` in `metrics.jsonl`) |
+| **Throughput (the gate)** | Pilot, median step time ≤ 2.18 s, i.e. ≥ 480,000 tokens/s: the full run's 6.93B tokens then take ≤ 4.0 h of steps, USD 153 at USD 38/h, leaving room for start-up, compiling, checkpoints and evaluation inside the USD 170 expected maximum | `median_step_seconds` in the pilot's summaries |
+| Memory | Pilot `peak_memory_gb` below 75 (of 80) | `summary.json` |
+| Resume across calls | The second pilot call starts at step 100 (`starting at step 100`), and its first losses continue the first call's curve | Log |
+| Cost | Smoke + pilot billed ≤ USD 30 | Modal's *Usage* page |
+
+For reference: nanochat's depth-24 ClimbMix runs take 1.65–2.02 h on 8×H100, about 0.95–1.17M tokens/s. MFU, from the same numbers: 480,000 tokens/s at depth 24 (4.78 GFLOP per token) is 29% of 8 H100s' bfloat16 peak; nanochat's speed would be 57–71%.
+
+**Projected full-run cost** = 6,933,184,512 ÷ (tokens/s) ÷ 3,600 × 38, plus about 15 minutes of overhead (compiling, checkpoints every 30 minutes, evaluation every 250 steps). Write it in the learning log; it sets `--max-usd` for Phase 5.
+
+#### If something fails
+
+| Symptom | Likely cause | What to do |
+| --- | --- | --- |
+| `fa3 and sdpa disagree`, or an error loading the kernel | Kernel build or window convention | Read the differences per window. If only one window differs, the window convention is wrong (`track3/attention.py`, `causal_attention`). To go on without it: `--overrides '{"attention_backend": "sdpa"}'` (slower; measure it). |
+| `CUDA out of memory` | Micro-batch too big | `--overrides '{"device_batch_size": 8}'`. The step's batch stays the same (more accumulation passes), so the run's math doesn't change. |
+| Many `SLOW STEP` lines, falling tokens/s | Recompiles, or a slow data read | Look for `torch._dynamo` recompile warnings in the log. If none, the loader is waiting on the Volume: note it; copying the token files to local disk first is the fix (`track3/modal_train.py`, `train`). |
+| `STALL` and exit code 3 | A process hung, often a collective | Relaunch the same command; it resumes. If it happens again at the same step, stop and look at the log before relaunching. |
+| `SPIKE GUARD` | NaN or a jump in the loss | It rolls back on its own. After 3 rollbacks the run stops: check the learning rates in `launch.json` against the plan before relaunching. |
+| Throughput below the gate | | Don't start Phase 5. Options from the plan: a smaller depth, fewer tokens, or fp8. |
+
+#### Record
+
+- In the [Modal journal](cloud-walker-Modal.md): the app IDs, image build time, time to the first step, each call's billed cost.
+- In the [learning log](Learning-Progress.md): median step time and tokens/s, MFU, peak memory, checkpoint save time (the gap in the log around a checkpoint), the resume, and the projected full-run cost.
+
+### Phase 4 · Rehearsal
+
+```bash
+m run --detach -m track3.modal_train --preset rehearsal
+m run --detach -m track3.modal_train --preset rehearsal --run rehearsal-d12-gate-on --overrides '{"head_gate": true}'
+```
+
+Run the second only if the first cost at most half of Phase 4's USD 35 cap ([plan](Plan.md#phases-gates-and-spending-caps)). Compare the two at equal cost and after the learning-rate decay, by final validation bits per byte now and by CORE once part 5's evaluation is in. Pass/fail numbers arrive with part 5.
+
+### Phase 5 · Full run
+
+```bash
+m run --detach -m track3.modal_train --preset full --max-usd <the pilot's projection, at most 170>
+```
+
+Checkpoints every 30 minutes (one rolling copy, plus the final one), validation every 250 steps. The stop rule is the cost cap. More with part 5 (CORE) and after the pilot.
 
 ## Recover from a failed or interrupted job
 
@@ -147,6 +238,6 @@ To be filled in after the pilot: launch command, checkpoint interval, the cost-b
 | --- | --- |
 | The job stopped or timed out | Check the last committed checkpoint and its step, then relaunch with the same run ID. It resumes there. |
 | The app is running but the step doesn't advance | Stop it. Look for the first error in the log, record it in the journal, and fix it before relaunching. The stall guard should catch this on its own. |
-| Loss spike or NaN | The spike guard (as in Track 2's notebook) rolls back automatically. If it keeps firing, stop and lower the learning rate or check the data at those steps. |
+| Loss spike or NaN | The spike guard rolls back to the last checkpoint on its own and continues with new batches (`rollback` events in `metrics.jsonl`). After 3 rollbacks the run stops: lower the learning rate or check the data at those steps. |
 | Out of memory | Lower the per-GPU micro-batch. Gradient accumulation keeps the global batch, and the run's math, unchanged. |
 | The budget limit stopped the job | Don't raise the limit mid-phase without updating the plan's cap and the reason in the journal. |

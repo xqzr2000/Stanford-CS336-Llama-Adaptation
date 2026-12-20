@@ -1,0 +1,58 @@
+"""Phase 2 part 4: the Modal launcher's presets, checked without Modal credentials or a GPU.
+
+``uv run modal`` has no PyTorch, so the launcher must import without it; and every
+preset must give the trainer settings it accepts, so a typo fails here, not on the
+paid node.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("modal")
+
+from track3 import modal_train  # noqa: E402
+from track3.config import TrainConfig  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_launcher_imports_without_pytorch():
+    code = ("import sys; sys.modules['torch'] = None\n"
+            "from track3 import modal_train\n"
+            "for p in modal_train.PRESETS: modal_train.build_configs(p)\n"
+            "print('ok')")
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT)
+    assert result.returncode == 0 and result.stdout.strip() == "ok", result.stderr[-2000:]
+
+
+@pytest.mark.parametrize("preset", sorted(modal_train.PRESETS))
+def test_presets_are_valid_trainer_configs(preset):
+    configs = modal_train.build_configs(preset)
+    assert configs and all(isinstance(TrainConfig.from_dict(c), TrainConfig) for c in configs)
+    for c in configs:
+        assert c["out_dir"] == f"/vol/runs/{c['run']}"
+        assert c["attention_backend"] == "fa3" and c["compile"] and c["compute_dtype"] == "bfloat16"
+        usd = c["time_limit_minutes"] / 60 * modal_train.USD_PER_HOUR
+        assert usd < modal_train.PRESETS[preset]["max_usd"]
+
+
+def test_pilot_resumes_across_two_calls():
+    first, second = modal_train.build_configs("pilot")
+    assert (first["max_steps"], second["max_steps"]) == (100, 200)
+    assert first["out_dir"] == second["out_dir"] and first["depth"] == 24
+
+
+def test_overrides_run_names_and_caps():
+    (c,) = modal_train.build_configs("rehearsal", run="rehearsal-d12-gate-on", overrides={"head_gate": True},
+                                     max_usd=19)
+    assert c["head_gate"] and c["out_dir"].endswith("rehearsal-d12-gate-on")
+    assert c["time_limit_minutes"] == pytest.approx(0.9 * 19 / 38 * 60)
+    with pytest.raises(ValueError, match="unknown config keys"):
+        modal_train.build_configs("smoke", overrides={"head_gates": True})
+    with pytest.raises(ValueError, match="unknown preset"):
+        modal_train.build_configs("ful")

@@ -10,4 +10,18 @@ Phase 1 (data) modules:
     tokenizer  the 32,768-entry byte-level BPE with nanochat's special tokens
     shards     turn one parquet shard of text into a uint16 token file
     manifest   record every token file with its checksum, and verify them
+
+Phase 2 (training) modules:
+    model         the GPT (nanochat's architecture) and its depth dial
+    attention     causal attention with sliding windows: PyTorch's, or FlashAttention-3 on H100s
+    optim         Muon + AdamW (nanochat's MuonAdamW), sharded across processes
+    schedule      the training horizon, batch size and schedules for a depth
+    data          packing documents into training rows, resumable
+    distributed   process-group setup and the averaging helpers
+    checkpoint    complete-or-absent checkpoints, with resume
+    train         one optimizer step with gradient accumulation
+    config        a run's settings (TrainConfig), importable without PyTorch
+    evaluate      validation bits per byte
+    trainer       the training loop: logging, evaluation, checkpoints, stops and guards
+    modal_train   Phases 3-5 on Modal: one 8xH100 node per call, one preset per phase
 """

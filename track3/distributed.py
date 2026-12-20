@@ -14,7 +14,7 @@ and wait for them later while it computes.
 
 **A trap, found while testing.** On the CPU backend (gloo) in PyTorch 2.8, the
 version uv.lock pins, ``reduce_scatter_tensor`` with ``ReduceOp.AVG`` silently
-returns the *sum*, not the average. (Colab's PyTorch, on December 19, 2026,
+returns the *sum*, not the average. (Colab's PyTorch 2.14.1, on December 19, 2026,
 averaged correctly, so it depends on the version.) nanochat only runs on GPUs
 (NCCL), where AVG works. So these helpers ask for a sum and divide by the number
 of processes themselves, on every backend except NCCL, which is right on every

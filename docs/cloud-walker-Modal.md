@@ -104,3 +104,15 @@ The full-run estimate becomes USD 85–170 (2.2–4.4 h on ClimbMix). The data (
 **Issue and recovery.** The launcher's local entrypoint waited on the driver with `.remote()`. `--detach` keeps the app alive when the terminal goes away, but the call the terminal was waiting on was cancelled, and the driver's training call with it. Fix: the launchers start the driver (and the Phase 1 pipeline) with `spawn` and print its call ID, as Modal's long-training example does; the full run checkpoints every 15 minutes instead of 30; the training function commits the Volume as soon as a new checkpoint is complete; and `--action detach-test` checks the whole thing on a CPU for a few cents.
 
 **Decision.** Run the detach test, stopping the Codespace, before relaunching. The relaunch uses the same command and run name: it resumes from `step_000000`, a fresh start, and drops the logged steps 1–342.
+
+## December 20, 2026 · Full run finished
+
+**Workload.** Phase 5, `--preset full --max-usd 150`, run `full-d24`, app `ap-dr2ZOF7LBvaqDhtuEhbgJe`, 8×H100, launched with `spawn` after the detach test passed with the Codespace stopped. The Codespace was kept on for the run anyway.
+
+**Timeline.** It restarted from `step_000000`, trained all 6,612 steps (`stop_reason: done`), then ran CORE on every example: 9,829 s for the call, 8,844 s of it training.
+
+**Measurements.** Median 1.28 s a step, about 818,000 tokens/s, 49% MFU, 54.1 GB per GPU; the log's estimate for the training steps was USD 93.35. CORE **0.2584**, validation 0.6998 bits per byte. Modal's usage page for December: **USD 126.64** used, USD 96.64 after USD 30 of credits, for all of Track 3 so far. Running project total: USD 126.64 of 300 (USD 96.64 paid).
+
+**Limits.** The billing page has two: a *usage limit* of USD 1,000, set by Modal (credits included), and a *spend limit* that I set, on charges after credits; when charges pass it, every workload in the workspace stops. The spend limit was USD 300, the whole Track 3 budget.
+
+**Decision.** Before Phase 6, lower the spend limit to December's charges so far plus Phase 6's cap: USD 96.64 + about 25, so **USD 125** (SFT 14, DPO 4, plus ChatCORE). It counts charges, not the USD 126.64 total, because the USD 30 credit is already used up.

@@ -28,9 +28,9 @@ This is a learning and engineering portfolio, not an official reproduction of ei
 | --- | --- | --- | --- |
 | **1. Learn the fundamentals** | 22.7M-parameter Transformer · TinyStories · Colab T4 | **327.68M training tokens; 1.4099 full-split validation loss** (perplexity 4.10) | **Completed** · [results](CS336_Colab/README.md#tinystories) · [model release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/tinystories-v1) |
 | **2. Practice at GPT-2 Small scale** | 124.7M-parameter Llama-style model · FineWeb-Edu · Colab L4 | **10.0B training tokens; 2.984 full-split validation loss** (perplexity 19.8); **31.19% HellaSwag**, against 29.65% for OpenAI's GPT-2 124M; **52.2% SST-5 accuracy** after fine-tuning, the same as GPT-2 124M | **Completed** · [results](CS336_Colab/README.md#fineweb-edu) · releases: [final model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1), [Stage 1 model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1), [SST-5 classifier](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1) |
-| **3. Apply the lessons at a larger scale** | Modern ~1–1.4B-parameter model · multi-GPU training on Modal | **Target:** DCLM CORE ≥ **0.256525**, the published GPT-2 XL reference score | **In progress:** Phase 1 done, 11.85B ClimbMix tokens prepared; Phase 2 code in progress · [why](#3-track-3-a-gpt-2-xl-level-model) · [plan](docs/Plan.md) |
+| **3. Apply the lessons at a larger scale** | 1.38B-parameter model (depth 24) · 6.93B ClimbMix tokens · 8×H100 on Modal | **DCLM CORE 0.2584**, against **0.256525** for GPT-2 XL (one run; nanochat's runs of this recipe spread 0.251–0.268); 0.6998 validation bits per byte | **Pretraining done** (December 20, 2026); chat model (Phase 6) next · [why](#3-track-3-a-gpt-2-xl-level-model) · [plan](docs/Plan.md) |
 
-*Validation losses across Tracks 1 and 2 are not directly comparable: the datasets and tokenizers differ. The Track 3 score is a benchmark target, not an achieved result.*
+*Validation losses across Tracks 1 and 2 are not directly comparable: the datasets and tokenizers differ. Track 3's CORE is above GPT-2 XL's by 0.002, well inside the spread between identical runs, so it shows the model reached GPT-2 XL's level, not that it beats GPT-2 XL.*
 
 ### Check it yourself
 
@@ -131,7 +131,9 @@ The [SST-5 section of the Colab guide](CS336_Colab/README.md#sst-5-fine-tuning) 
 
 ## 3. Track 3: a GPT-2 XL-level model
 
-Track 3 is the next step up: write a modern multi-GPU trainer, train a ~1–1.4B-parameter model on one Modal 8×H100 node until it matches GPT-2 XL's DCLM CORE score (**0.256525**, the reference in nanochat's [GPT-2 speedrun](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md)), then fine-tune it into a small chat model. The plan is costed at **USD 180–265**, with a hard limit of **USD 300**, in phases that each have a spending cap and a gate. **Progress, December 19, 2026:** Phase 1 is done. The data pipeline ([`track3/`](track3)) tokenized 220 ClimbMix shards into **11,851,623,260 training tokens** and one validation shard into 54,051,546, on Modal CPUs (190 shards in about 8 minutes for USD 0.85, then 30 more), and every file passed its checks. The tokenizer and the manifest are in [`track3/assets/`](track3/assets): re-tokenizing the validation shard with them reproduces Modal's file byte for byte. No GPU run has started. In Phase 2, the model, optimizer, CORE evaluation and the chat model's generation and ChatCORE match nanochat's exactly; the trainer, SFT, DPO, the float16 export and the Modal launcher are written and tested on CPUs. The pilot (Phase 3) is next.
+Track 3 is the next step up: write a modern multi-GPU trainer, train a ~1–1.4B-parameter model on one Modal 8×H100 node until it matches GPT-2 XL's DCLM CORE score (**0.256525**, the reference in nanochat's [GPT-2 speedrun](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md)), then fine-tune it into a small chat model. The plan is costed at **USD 180–265**, with a hard limit of **USD 300**, in phases that each have a spending cap and a gate. **Result, December 20, 2026: pretraining reached GPT-2 XL's CORE.** The depth-24 model (1,384,122,122 parameters, 729,810,624 of them counted for scaling) trained on 6,933,184,512 ClimbMix tokens in 6,612 steps of 1,048,576 tokens, in 2.46 hours of training on one 8×H100 node, at a median 1.28 s a step (about 818,000 tokens/s, 49% MFU) and 54 GB per GPU, with no loss spikes. It scored **CORE 0.2584** on all 22 tasks, every example, against GPT-2 XL's 0.256525, and 0.6998 validation bits per byte. That is one run: nanochat's seven runs of this recipe scored 0.251–0.268 (mean 0.257), so the honest reading is "at GPT-2 XL's level". Modal's bill for December, all of Track 3 so far (the data, smoke runs, pilot, rehearsal, a full run cancelled at step 342, and this run), is **USD 126.64**, or USD 96.64 after Modal's USD 30 monthly credit. The cancelled attempt, the fix and the per-task scores are in the [learning log](docs/Learning-Progress.md) and the [Modal journal](docs/cloud-walker-Modal.md).
+
+**Progress, December 19, 2026:** Phase 1 is done. The data pipeline ([`track3/`](track3)) tokenized 220 ClimbMix shards into **11,851,623,260 training tokens** and one validation shard into 54,051,546, on Modal CPUs (190 shards in about 8 minutes for USD 0.85, then 30 more), and every file passed its checks. The tokenizer and the manifest are in [`track3/assets/`](track3/assets): re-tokenizing the validation shard with them reproduces Modal's file byte for byte. No GPU run has started. In Phase 2, the model, optimizer, CORE evaluation and the chat model's generation and ChatCORE match nanochat's exactly; the trainer, SFT, DPO, the float16 export and the Modal launcher are written and tested on CPUs. The pilot (Phase 3) is next.
 
 **Paused, then restarted (December 2026).** On December 6 I paused Track 3 for money and time. GPT-2 XL's score was a learning milestone, not a model I needed. At this budget the result would be a ~1.4B model far weaker than open models of its size: SmolLM2-1.7B, for example, was trained on about a thousand times more tokens than this plan. The money went to [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR) instead.
 
@@ -181,14 +183,14 @@ So 20 is a starting point, not a law: it is the compute-optimal ratio for Hoffma
 
 My plan followed GPT-2's ladder: start with a model small enough to understand line by line, move to GPT-2's entry size, then aim at its largest.
 
-| | Track 1 | Track 2 | Track 3 (planned) |
+| | Track 1 | Track 2 | Track 3 |
 | --- | --- | --- | --- |
-| Parameters | 22.7M | 124.7M | ~1–1.4B, aimed at GPT-2 XL (1.5B) |
-| Training tokens | 327.68M | 10.0B | ~7–10B |
-| Tokens per parameter | 14 | 80 | ~8–10 |
-| Training compute, ≈ 6 × parameters × tokens | 4.5 × 10¹⁶ FLOPs | 7.5 × 10¹⁸ FLOPs | ~4.2 × 10¹⁹ – 8.4 × 10¹⁹ FLOPs |
-| Hardware and training time | Colab T4, about 2.1 h | Colab L4, 73.9 h | 8×H100, 2.2–4.4 h planned (USD 85–170 for the full run) |
-| What the text shows | Grammatical children's stories with continuity slips | Fluent educational prose with confident factual errors | — |
+| Parameters | 22.7M | 124.7M | 1.38B (0.73B counted for scaling), aimed at GPT-2 XL (1.5B) |
+| Training tokens | 327.68M | 10.0B | 6.93B |
+| Tokens per parameter | 14 | 80 | 5.0 (9.5 per scaling parameter, the ratio nanochat's recipe sets) |
+| Training compute, ≈ 6 × parameters × tokens | 4.5 × 10¹⁶ FLOPs | 7.5 × 10¹⁸ FLOPs | 5.8 × 10¹⁹ FLOPs |
+| Hardware and training time | Colab T4, about 2.1 h | Colab L4, 73.9 h | 8×H100, 2.46 h |
+| What the text shows | Grammatical children's stories with continuity slips | Fluent educational prose with confident factual errors | — (samples come with the chat model, Phase 6) |
 
 **Ability grew with size.** After 41M tokens, the 22.7M model wrote broken sentences ("The red bird flew fast and the green kite.") and drifted between characters. After 328M tokens it wrote grammatical stories with a clear plot, but it still lost track of details. The 124.7M model writes fluent prose about the topics in its educational web data, yet it makes confident errors of fact and logic, and loops under greedy decoding: its logged sample defines a prime number as a number "divisible by more than 10". Each size step changed the kind of mistake, not only how often it happened.
 
@@ -215,7 +217,7 @@ Across the completed experiments, the main skills I wanted to practice—and doc
 - **Reproducibility:** recorded model configurations, tokenizer hashes, dataset manifests, training curves, saved notebook outputs, and checksummed model releases with a script that reproduces their validation losses.
 - **Resource decisions:** using Colab T4/L4 where possible, measuring rather than assuming GPU speed, and planning future cloud spending around explicit stop/go checks.
 
-Completed measurements belong to the Colab tracks. Distributed training, the Muon optimizer, CORE evaluation and the larger Modal model belong to **Track 3, now in progress**: until its runs are done, they are planned, not skills I claim to have demonstrated in this repository.
+Distributed training on 8 GPUs, the Muon optimizer and CORE evaluation now have a measured result too: Track 3's pretraining run (December 20, 2026). Its chat model (SFT, DPO, ChatCORE) is still to come, so post-training at that scale is not yet a skill this repository demonstrates.
 
 ## 6. Repository guide
 

@@ -511,7 +511,7 @@ Notebook section 5, run locally on the CPU (depth 4, real ClimbMix tokens, 20 st
 
 **One difference from nanochat, on purpose.** When a prompt reaches the cache in more than one chunk, nanochat's smear (which mixes the previous token's embedding into the next one) skips the first token of each later chunk, so its logits drift from the full forward pass (3.7e-3 in our test). nanochat's engine never feeds a prompt in chunks, so it never shows; ours carries the previous token over, and the test above checks it. For the engine's one-chunk prefill the two agree exactly.
 
-**What we learned.** A KV cache makes generation about 7 times faster here (200 tokens, a 37M model on a CPU), and it has to reproduce every part of the forward pass that looks backwards: attention, the sliding windows, and the smear.
+**What we learned.** A KV cache has to reproduce every part of the forward pass that looks backwards: attention, the sliding windows, and the smear. And less work isn't always less time: generating 200 tokens with a 37M model, the cache computed about 100 times fewer token positions, which was 7 times faster on a CPU (2.9 s against 0.4 s) and no faster on Colab's T4 (1.2 s both). At that size a GPU's step time is spent launching kernels, not computing; the saving shows when the model or the sequence is large.
 
 **Next.** Part 6b: the SFT trainer, DPO, the FP16 export, and the Modal presets for Phase 6.
 

@@ -389,6 +389,32 @@ The 58 tests run in about 7 seconds on a CPU. The nanochat comparison runs only 
 
 **Next.** Part 3: the data loader over the token files, multi-GPU training with the sharded optimizer, and checkpoints, tested with two CPU processes against one.
 
+## December 19, 2026 · Phase 2, part 3: the data loader, several processes, checkpoints
+
+**Goal.** The pieces that let the model and optimizer run for hours across 8 GPUs and survive being stopped: a loader that packs Phase 1's token files into rows ([`track3/data.py`](../track3/data.py)), the optimizer's multi-process mode ([`track3/distributed.py`](../track3/distributed.py), `MuonAdamW.step`), checkpoints ([`track3/checkpoint.py`](../track3/checkpoint.py)) and the core training step ([`track3/train.py`](../track3/train.py)).
+
+**What they are.** The loader is nanochat's: every row starts at a document, documents are packed best-fit from a buffer of about 1,000, and when none fits the shortest is cropped. Unlike nanochat's, ours resumes exactly: its state, buffer included, goes into every checkpoint. The multi-process optimizer is also nanochat's: no DDP, gradients averaged inside the optimizer, and each process holding state only for its share of the weights (ZeRO-2). Checkpoints are written into a temporary directory and renamed into place only when every process has finished.
+
+**Observed.**
+
+| Check | Result |
+| --- | --- |
+| Packing | Identical rows to a line-by-line transcription of nanochat's loop |
+| Resume (loader) | Identical batches after restoring its state from JSON |
+| Processes | Disjoint documents per process |
+| 2 processes against 1 (CPU, gloo) | Same weights after 3 steps, up to about 1e-5 (the order of floating-point additions) |
+| Stop, checkpoint, resume in fresh processes | Bit-identical weights to a run that never stopped |
+| A save that crashes midway | The previous checkpoint stays the latest, and nothing half-written appears |
+
+84 tests (80 run by default) in about 30 seconds.
+
+**Two things found.**
+
+1. *A PyTorch trap.* On the CPU backend (gloo, PyTorch 2.8), `reduce_scatter_tensor` with `ReduceOp.AVG` silently returns the sum. nanochat runs only on GPUs (NCCL), where AVG works, so a faithful copy would have applied gradients twice too large in our CPU tests. Our helpers ask for a sum and divide; a test checks it. Breaking that on purpose, both that test and the 2-against-1 test failed, so the comparison is sensitive enough to catch it.
+2. *How much packing throws away, and a correction.* A quick simulation said 22.6% of tokens discarded once the buffer filled with long documents, which would have left about 7.9B trainable tokens of Phase 1's 10.24B. On that, 30 more shards were tokenized, giving 11,851,623,260 training tokens in 220 files. The real loader then measured **11.4%**: nanochat refills its buffer 128 documents at a time, so even with nearly all 1,000 long, each refill brings fresh short documents, and my simulation, refilling one at a time, didn't. So the extra shards were cheap margin rather than a need: about 10.5B trainable tokens now, against 6.93B for depth 24 and about 9.1B without them. Measuring with the real code, not a sketch of it, is the lesson.
+
+**Next.** Part 4: the training loop around `train_step` (logging, evaluation, checkpoints on a timer, the spike and stall guards) and its Modal job, with notebook section 5.
+
 ## Entry template
 
 Append a dated entry above this template.

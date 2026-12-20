@@ -292,14 +292,14 @@ def test_committed_manifest_is_consistent():
     meta = read_json(os.path.join(ASSETS, "tokenizer", "tokenizer_meta.json"))
     assert manifest["tokenizer"] == meta
     train, val = manifest["splits"]["train"], manifest["splits"]["val"]
-    assert [r["source"] for r in train["files"]] == [climbmix.shard_name(i) for i in range(190)]
+    assert [r["source"] for r in train["files"]] == [climbmix.shard_name(i) for i in range(220)]
     assert [r["source"] for r in val["files"]] == [climbmix.shard_name(climbmix.VAL_SHARD)]
     for split in (train, val):
         files = split["files"]
         assert split["totals"]["tokens"] == sum(r["tokens"] for r in files)
         assert split["totals"]["documents"] == sum(r["documents"] for r in files)
         assert all(r["max_token_id"] < manifest["tokenizer"]["vocab_size"] for r in files)
-    assert train["totals"]["tokens"] == 10_236_009_374
+    assert train["totals"]["tokens"] == 11_851_623_260
 
 
 @pytest.mark.skipif(os.environ.get("TRACK3_NETWORK") != "1", reason="set TRACK3_NETWORK=1 to download the validation shard")

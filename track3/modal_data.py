@@ -29,10 +29,13 @@ RAW = f"{VOL}/climbmix/raw"
 TOKENIZER = f"{VOL}/climbmix/tokenizer"
 TOKENS = f"{VOL}/climbmix/tokens"
 
-# Phase 1 defaults (docs/Plan.md): 190 training shards, about 10.3B tokens at
-# ~54M tokens per shard; the tokenizer learns from the first 2B characters of
-# the first 12 training shards, each document cut to 10,000 characters, as in nanochat.
-TRAIN_SHARDS = 190
+# Phase 1 defaults (docs/Plan.md): 220 training shards, about 11.9B tokens at
+# ~54M tokens per shard (190 at first; 30 more added on December 19, 2026); the
+# tokenizer learns from the first 2B characters of the first 12 training shards,
+# each document cut to 10,000 characters, as in nanochat. To add shards later, run
+# the download, tokenize and manifest stages with a larger --train-shards, never
+# --stage all, which would retrain the tokenizer and redo every token file.
+TRAIN_SHARDS = 220
 TOKENIZER_SHARDS = 12
 MAX_CHARS = 2_000_000_000
 DOC_CAP = 10_000

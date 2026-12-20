@@ -28,7 +28,7 @@ This is a learning and engineering portfolio, not an official reproduction of ei
 | --- | --- | --- | --- |
 | **1. Learn the fundamentals** | 22.7M-parameter Transformer · TinyStories · Colab T4 | **327.68M training tokens; 1.4099 full-split validation loss** (perplexity 4.10) | **Completed** · [results](CS336_Colab/README.md#tinystories) · [model release](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/tinystories-v1) |
 | **2. Practice at GPT-2 Small scale** | 124.7M-parameter Llama-style model · FineWeb-Edu · Colab L4 | **10.0B training tokens; 2.984 full-split validation loss** (perplexity 19.8); **31.19% HellaSwag**, against 29.65% for OpenAI's GPT-2 124M; **52.2% SST-5 accuracy** after fine-tuning, the same as GPT-2 124M | **Completed** · [results](CS336_Colab/README.md#fineweb-edu) · releases: [final model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-v1), [Stage 1 model](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-stage1-v1), [SST-5 classifier](https://github.com/xqzr2000/Stanford-CS336-Llama-Adaptation/releases/tag/fineweb-edu-124m-sst5-v1) |
-| **3. Apply the lessons at a larger scale** | Modern ~1–1.4B-parameter model · multi-GPU training on Modal | **Target:** DCLM CORE ≥ **0.256525**, the published GPT-2 XL reference score | **Restarted December 19, 2026; code first, no paid run yet** · [why](#3-track-3-a-gpt-2-xl-level-model) · [plan](docs/Plan.md) |
+| **3. Apply the lessons at a larger scale** | Modern ~1–1.4B-parameter model · multi-GPU training on Modal | **Target:** DCLM CORE ≥ **0.256525**, the published GPT-2 XL reference score | **In progress:** Phase 1 done, 10.24B ClimbMix tokens prepared for USD 0.85; trainer next · [why](#3-track-3-a-gpt-2-xl-level-model) · [plan](docs/Plan.md) |
 
 *Validation losses across Tracks 1 and 2 are not directly comparable: the datasets and tokenizers differ. The Track 3 score is a benchmark target, not an achieved result.*
 
@@ -131,7 +131,7 @@ The [SST-5 section of the Colab guide](CS336_Colab/README.md#sst-5-fine-tuning) 
 
 ## 3. Track 3: a GPT-2 XL-level model
 
-Track 3 is the next step up: write a modern multi-GPU trainer, train a ~1–1.4B-parameter model on one Modal 8×H100 node until it matches GPT-2 XL's DCLM CORE score (**0.256525**, the reference in nanochat's [GPT-2 speedrun](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md)), then fine-tune it into a small chat model. The plan is costed at **USD 180–265**, with a hard limit of **USD 300**, in phases that each have a spending cap and a gate. **As of December 19, 2026, no Track 3 code exists and no paid run has started.**
+Track 3 is the next step up: write a modern multi-GPU trainer, train a ~1–1.4B-parameter model on one Modal 8×H100 node until it matches GPT-2 XL's DCLM CORE score (**0.256525**, the reference in nanochat's [GPT-2 speedrun](https://github.com/karpathy/nanochat/blob/master/dev/LEADERBOARD.md)), then fine-tune it into a small chat model. The plan is costed at **USD 180–265**, with a hard limit of **USD 300**, in phases that each have a spending cap and a gate. **Progress, December 19, 2026:** Phase 1 is done. The data pipeline ([`track3/`](track3)) tokenized 190 ClimbMix shards into **10,236,009,374 training tokens** and one validation shard into 54,051,546, on Modal CPUs in about 8 minutes, for USD 0.85, and every file passed its checks. The tokenizer and the manifest are in [`track3/assets/`](track3/assets): re-tokenizing the validation shard with them reproduces Modal's file byte for byte. No GPU run has started; the trainer (Phase 2) is next.
 
 **Paused, then restarted (December 2026).** On December 6 I paused Track 3 for money and time. GPT-2 XL's score was a learning milestone, not a model I needed. At this budget the result would be a ~1.4B model far weaker than open models of its size: SmolLM2-1.7B, for example, was trained on about a thousand times more tokens than this plan. The money went to [SmolOCR](https://github.com/xqzr2000/Russells_SmolOCR) instead.
 
@@ -235,6 +235,7 @@ Stanford-CS336-Llama-Adaptation/
 │   ├── Learning-Progress.md             # Chronological experiments and troubleshooting
 │   └── cloud-walker-Modal.md            # Modal infrastructure and spending lessons
 ├── track3/                              # Track 3 code, one package: data pipeline (Phase 1), Modal jobs; trainer to come
+│   └── assets/                          # Phase 1 results: the trained tokenizer and the token-file manifest
 ├── tests/                               # CPU tests for track3/
 ├── notebooks/
 │   └── Track3_Walkthrough.ipynb         # Runs each piece of Track 3 at tiny scale on Colab, with explanations

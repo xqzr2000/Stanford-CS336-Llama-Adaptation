@@ -67,3 +67,21 @@ Modal's [pricing page](https://modal.com/pricing), checked today:
 | Volume storage | first 1 TiB included | first 1 TiB per month free, then USD 0.09 per GiB-month |
 
 The full-run estimate becomes USD 85–170 (2.2–4.4 h on ClimbMix). The data (about 10B tokens, ≈20 GB) and a few 11–17 GB checkpoints fit well inside the free TiB, so keeping them on the Volume between phases costs nothing extra. Before Phase 1, set the workspace budget limit to the Phase 1 cap, not to the USD 300 total.
+
+## December 19, 2026 · Phase 1 on Modal
+
+**Workload.** `track3/modal_data.py`, CPUs only, Volume `cs336-track3` (Volumes v2). A new API token was made for this workspace first; the old token and its Codespaces secrets had expired and were deleted, and the new token went into the Codespaces secrets `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`.
+
+**Timeline.**
+
+| Run | App | What happened |
+| --- | --- | --- |
+| Small test | `ap-QGEVFuZKItoIGWMVy2XyUV` | 2 training shards and the validation shard, tokenizer on 200M characters. Image built in 9 s. Passed. Shard 0 gave 53,995,644 tokens, the same count as the local run with the same settings |
+| Full run | `ap-zRtcmIOc0Rsj44VnDHKwCV`, `--detach` | Downloads (20 containers), tokenizer (one 16-core container, 86 s), tokenizing (up to 40 containers, 18–37 s per shard), manifest. About 8 minutes in all. Passed |
+
+**Measurements.** 17.5 GB of raw shards and 20.47 GB of token files on the Volume, well inside the free 1 TiB. Billed: **USD 0.85** for both runs, against the Phase 1 cap of USD 10. Running project total: USD 0.85 of 300.
+
+**Issue.** The workspace budget limit was USD 1,000, far above the Track 3 total. It is harmless on CPUs but not on an 8×H100 node at about USD 38 an hour, so it is to be set to this month's spend plus the next phase's cap before Phase 3.
+
+**Decision.** Keep the raw shards on the Volume: re-tokenizing costs well under a dollar, downloading again costs time. Nothing in Phase 1 needs repeating.
+

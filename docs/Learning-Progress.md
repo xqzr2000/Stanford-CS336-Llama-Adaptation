@@ -551,7 +551,7 @@ Notebook section 5, run locally on the CPU (depth 4, real ClimbMix tokens, 20 st
 
 **Next.** Phase 2 is complete. Then Phase 3, the pilot: the first paid GPU run, following the Runbook.
 
-## December 20, 2026 · Phase 3, smoke runs 1–3: loading FlashAttention-3
+## December 20, 2026 · Phase 3, smoke runs and pilot
 
 **Observed.** App `ap-9owwyE7jOblYmW2bS8EBVT`, commit `369c021`. The image built in about 80 s and 8 × H100 80GB came up; then every process stopped at the FlashAttention-3 check, before the model was built: `kernels` 0.19.3 refuses kernels from publishers the Hugging Face Hub hasn't marked trusted (`varunneal/flash-attention-3`, nanochat's kernel), unless told otherwise. About a minute of GPU time.
 
@@ -560,6 +560,8 @@ Notebook section 5, run locally on the CPU (depth 4, real ClimbMix tokens, 20 st
 **Smoke run 2** (`ap-9Skw5JrI9tZVRtzaesCcbE`): past the trust check, `kernels` 0.19.3 then asked the Hub for `api/kernels/varunneal/flash-attention-3/...` and got 401 "Repository Not Found". Since 0.19 it looks kernels up as a new *kernel* repository type; nanochat's FA3 kernel is an ordinary model repository (last changed March 20, 2026). **Fix:** pin `kernels==0.12.3` (released the same day as the kernel's revision, and within nanochat's `>=0.11.7`), which downloads `build/torch28-cxx11-cu128-x86_64-linux` from the model repository; the trust argument, which 0.12.3 doesn't have, is gone again.
 
 **Smoke run 3:** FlashAttention-3 downloaded and loaded, and the run got as far as the first compiled training step, which failed: `torch.compile` traced *into* the kernel loader (a `functools.cache` doesn't stop it), down to the kernel hub's version parsing, and crashed. **Fix:** load FA3 once, eagerly, when the model is built (`load_fa3`), so compiled code reads a global, as nanochat does by loading its kernel at import. A test compiles a model with a stand-in kernel (`fullgraph=True`) and checks the loader is never reached.
+
+**Smoke run 4** passed: FA3 within bf16 rounding of PyTorch attention, 129 ms a step at depth 12, CORE 0.063 after 300 steps. **Pilot** (depth 24, 200 steps in two calls) passed its gates: about 805,000 tokens/s against 480,000, a median step of 1.30 s against 2.18, peak memory 54 GB against 75, and the second call resumed at step 100 with the same validation (1.2680). Modal preempted the CPU *driver* during the second call and restarted it on the same input; the new driver started the calls again while the training call still ran. Here the repeats only reached step 200 after it was saved and did nothing, but in the full run that would be two 8-GPU containers on one run. **Fix:** the driver is non-preemptible (CPU billed at 3x; GPU containers can't be).
 
 **What we learned.** A library's behaviour changed under us twice between nanochat's version and ours; pinning the version that matches the pinned kernel would have avoided both. The trainer's check-first design made each a one-minute failure instead of a crash mid-run.
 

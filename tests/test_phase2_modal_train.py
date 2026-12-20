@@ -63,3 +63,11 @@ def test_overrides_run_names_and_caps():
         modal_train.build_configs("smoke", overrides={"head_gates": True})
     with pytest.raises(ValueError, match="unknown preset"):
         modal_train.build_configs("ful")
+
+
+def test_driver_is_not_preemptible():
+    # The pilot's driver was preempted and restarted, and started its calls again while the first
+    # training call still ran: for the full run, two 8-GPU containers on one run (track3/modal_train.py).
+    src = (ROOT / "track3" / "modal_train.py").read_text()
+    head = src[:src.index("def driver(")].rsplit("@app.function(", 1)[1]
+    assert "nonpreemptible=True" in head

@@ -219,7 +219,12 @@ def export(run: str) -> dict:
     return json.loads((out / "export.json").read_text())
 
 
-@app.function(image=cpu_image, timeout=CALL_TIMEOUT)
+# Non-preemptible: in the pilot (December 20) Modal preempted the driver and restarted it on the same
+# input, and the new driver started the preset's calls again while the old training call was still
+# running. For a long call that would mean two 8-GPU containers training one run. A CPU container can
+# be made non-preemptible (CPU billed at 3x; GPU containers can't be); a preempted *training* call is
+# restarted by Modal on the same input and resumes from the last checkpoint.
+@app.function(image=cpu_image, timeout=CALL_TIMEOUT, nonpreemptible=True)
 def driver(configs: list[dict], module: str = "track3.trainer") -> list[dict]:
     """Runs a preset's calls one after another, in the cloud, so --detach can close your terminal."""
     results = []

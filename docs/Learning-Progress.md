@@ -325,6 +325,20 @@ We committed the [metrics](../CS336_Colab/TinyStories/runs/metrics.json) and [le
 
 **Next.** Review and merge; run notebook section 1 on Colab; then run Phase 1 on Modal ([runbook](Runbook.md#phase-1--data)) while the trainer is written.
 
+## December 19, 2026 · Phase 1 on Modal: 10.24B tokens, USD 0.85
+
+**Goal.** Run Phase 1 for real, after a small test run that checked the parts the local tests couldn't: the image, the Volume, and the code reaching the containers.
+
+**Observed.** Every check in the [runbook](Runbook.md#phase-1--data) passed. 190 training shards gave **10,236,009,374 tokens** from 16,076,800 documents (20.47 GB), and the validation shard 54,051,546 tokens from 84,992 documents. The tokenizer learned from 2B characters in 86 s. The whole run took about 8 minutes and, with the small test, cost USD 0.85 ([Modal journal](cloud-walker-Modal.md)).
+
+**Reproducibility.** The tokenizer, its metadata and the manifest are now in [`track3/assets/`](../track3/assets). Tokenizing the validation shard again, outside Modal, with the committed tokenizer gives Modal's file byte for byte (SHA-256 `08b8ad83…`). A network test and the notebook's section 1.9 check this. The small test run had already shown the same thing in another way: shard 0 gave 53,995,644 tokens on Modal and locally with the same settings.
+
+**A correction.** I expected the real tokenizer, trained on 20 times more text, to pack noticeably more text into each token than the small local ones (4.70 bytes per token). It doesn't: 4.671 on the validation shard, and on 2,000 validation documents 4.713, against 4.705 for a tokenizer trained on 100M characters of one shard. The local 4.70 had been measured on the shard that tokenizer learned from, which flattered it. Measured on held-out text, a tokenizer trained on 100M characters already compresses almost as well.
+
+**What we learned.** A number measured on the data a model was fitted to is an optimistic number, even for something as simple as a tokenizer. And a pipeline whose every output has a checksum is cheap to trust: one re-tokenized shard here confirmed the run there.
+
+**Next.** Phase 2: the model, Muon and AdamW, the data loader, DDP, checkpoints and evaluation, with notebook sections 2–6.
+
 ## Entry template
 
 Append a dated entry above this template.

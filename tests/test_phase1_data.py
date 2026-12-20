@@ -274,3 +274,39 @@ def test_real_shard_download(tmp_path):
     rec = climbmix.download_shard(climbmix.VAL_SHARD, tmp_path)
     assert rec["sha256"] == climbmix.expected_sha256(climbmix.VAL_SHARD)
     assert pq.ParquetFile(tmp_path / climbmix.shard_name(climbmix.VAL_SHARD)).schema_arrow.names == ["text"]
+
+
+# --- the committed Phase 1 results (track3/assets) -------------------------------------------
+
+ASSETS = os.path.join(os.path.dirname(__file__), "..", "track3", "assets")
+
+
+def test_committed_tokenizer_passes_its_checks():
+    tok = Track3Tokenizer.load(os.path.join(ASSETS, "tokenizer"))  # also checks the SHA-256
+    assert check_tokenizer(tok) == []
+    assert tok.bos_id == 32759
+
+
+def test_committed_manifest_is_consistent():
+    manifest = read_json(os.path.join(ASSETS, "climbmix_manifest.json"))
+    meta = read_json(os.path.join(ASSETS, "tokenizer", "tokenizer_meta.json"))
+    assert manifest["tokenizer"] == meta
+    train, val = manifest["splits"]["train"], manifest["splits"]["val"]
+    assert [r["source"] for r in train["files"]] == [climbmix.shard_name(i) for i in range(190)]
+    assert [r["source"] for r in val["files"]] == [climbmix.shard_name(climbmix.VAL_SHARD)]
+    for split in (train, val):
+        files = split["files"]
+        assert split["totals"]["tokens"] == sum(r["tokens"] for r in files)
+        assert split["totals"]["documents"] == sum(r["documents"] for r in files)
+        assert all(r["max_token_id"] < manifest["tokenizer"]["vocab_size"] for r in files)
+    assert train["totals"]["tokens"] == 10_236_009_374
+
+
+@pytest.mark.skipif(os.environ.get("TRACK3_NETWORK") != "1", reason="set TRACK3_NETWORK=1 to download the validation shard")
+def test_committed_tokenizer_reproduces_the_validation_file(tmp_path):
+    """Re-tokenizing shard 6542 with the committed tokenizer gives Modal's file, byte for byte."""
+    climbmix.download_shard(climbmix.VAL_SHARD, tmp_path)
+    tok = Track3Tokenizer.load(os.path.join(ASSETS, "tokenizer"))
+    stats = tokenize_parquet(tmp_path / climbmix.shard_name(climbmix.VAL_SHARD), tok, tmp_path / "val.bin")
+    record = read_json(os.path.join(ASSETS, "climbmix_manifest.json"))["splits"]["val"]["files"][0]
+    assert (stats["sha256"], stats["tokens"], stats["documents"]) == (record["sha256"], record["tokens"], record["documents"])

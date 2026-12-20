@@ -1,0 +1,21 @@
+# Track 3 Phase 1 results
+
+The small files from the Phase 1 run on Modal (December 19, 2026, app `ap-zRtcmIOc0Rsj44VnDHKwCV`), copied from the Volume `cs336-track3`. The token files themselves (20.47 GB) stay on the Volume.
+
+| File | What it is |
+| --- | --- |
+| `tokenizer/tokenizer.json` | The trained 32,768-entry tokenizer (the BPE part; special tokens are added by `track3.tokenizer`) |
+| `tokenizer/tokenizer_meta.json` | Vocabulary size, special-token IDs and the SHA-256 of `tokenizer.json` (`1b835ca8…`) |
+| `tokenizer/training.json` | What the tokenizer learned from (2B characters of shards 0–11) and its check results |
+| `climbmix_manifest.json` | Every token file on the Volume, with its SHA-256, token and document counts, and its source shard's SHA-256 |
+
+Load the tokenizer with:
+
+```python
+from track3.tokenizer import Track3Tokenizer
+tok = Track3Tokenizer.load("track3/assets/tokenizer")   # checks the SHA-256 on load
+```
+
+**Check it yourself.** Tokenizing the validation shard (`shard_06542.parquet`) with this tokenizer reproduces the manifest's token file exactly: 54,051,546 tokens, SHA-256 `08b8ad83…`. Run `TRACK3_NETWORK=1 uv run --locked pytest -q -k reproduces` to download the shard and check it (about 1 minute).
+
+**Licence.** The tokenizer was learned from NVIDIA's ClimbMix (CC BY-NC 4.0), so these files are shared under the same terms as Track 3's weights; see the [plan's data licence section](../../docs/Plan.md#data-licence).

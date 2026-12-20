@@ -97,6 +97,19 @@ The token counts come from two local runs on shards 0 and 6542 (December 19, 202
 | `[manifest] FAILED` | Read the problems in the log, or `m volume get cs336-track3 climbmix/tokens/manifest.failed.json -`. For a damaged shard, delete its two files (`m volume rm cs336-track3 climbmix/tokens/shard_00042.bin`, then the `.json`), then re-run `--stage tokenize` and `--stage manifest` |
 | A shard was tokenized with a different tokenizer | Happens if the tokenizer was retrained. `--stage tokenize` redoes every shard whose recorded tokenizer checksum differs |
 
+### First run, December 19, 2026
+
+Passed every check. App `ap-zRtcmIOc0Rsj44VnDHKwCV`, about 8 minutes from launch to manifest, after a small test run (`--train-shards 2 --tokenizer-shards 1 --max-chars 200000000`, app `ap-QGEVFuZKItoIGWMVy2XyUV`). Both cost USD 0.85 together.
+
+| Check | Result |
+| --- | --- |
+| Downloads | 191 shards, 17.5 GB |
+| Tokenizer | 32,768 entries, IDs 32,759–32,767, checks passed, trained in 86 s on 16 cores |
+| Training tokens | 10,236,009,374 in 190 files, 16,076,800 documents |
+| Validation tokens | 54,051,546, 84,992 documents |
+| Bytes per token | 4.6859 train, 4.6711 validation |
+| Tokenizing | 18–37 s per shard on 4 cores |
+
 ### Record
 
 - In the [Modal journal](cloud-walker-Modal.md): the app ID, each stage's time, and the billed cost.

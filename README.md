@@ -4,6 +4,8 @@
 
 This repository documents my hands-on study of [Stanford CS336: Language Modeling from Scratch](https://cs336.stanford.edu/) and [CMU 11-711: Advanced NLP](https://cmu-l3.github.io/anlp-fall2025/). Rather than only reading about tokenizers, Transformers, and optimization, I wanted to implement the pieces, train real models, examine their outputs, and learn what breaks when an experiment grows.
 
+I worked on it with Claude, an AI agent that wrote most of the code. I chose the path, ran the training, set the budget and decided what the results mean, so please read this as a record of what I learned and how we used rented computing power, not as a showcase of my coding. [More on who we are](https://github.com/xqzr2000/xqzr2000#who-we-are).
+
 The work is organized in three tracks:
 
 ```mermaid
